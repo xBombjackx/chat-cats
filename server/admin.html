@@ -13,10 +13,23 @@
   .dot.on{background:#5c5}
   #log{max-height:260px}
   code{background:var(--paper2);padding:1px 5px;border-radius:5px;font-size:12px}
+  .step{font-size:13px;line-height:1.45;margin-top:8px}
+  .copyrow{display:flex;gap:6px;align-items:center;margin-top:6px}
+  .copyrow code{flex:1;min-width:0;word-break:break-all;padding:6px 8px;font-size:12px;line-height:1.4}
+  kbd{background:var(--paper2);border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="panel" id="setup">
+    <h2>Set up your stream</h2>
+    <div class="step"><b>1. OBS</b> → Sources → + → <i>Browser</i>. Paste this URL, set width/height to your canvas (e.g. 1920×1080) and tick <i>Control audio via OBS</i> so the meows land on their own mixer track.</div>
+    <div class="copyrow"><code id="obsurl"></code><button data-copy="obsurl">Copy</button></div>
+    <div class="step"><b>2. Your webcam / alerts</b>: open the overlay in a browser (<a id="ovlink" target="_blank">here</a>), press <kbd>H</kbd>, then <i>Props → Draw zone</i> over them so cats walk round.</div>
+    <div class="step"><b>3. Chat</b>: add a bot command so viewers can find the companion page (they can watch, boop and play with their pet there).</div>
+    <div class="copyrow"><code id="botcmd"></code><button data-copy="botcmd">Copy</button></div>
+    <div class="hint">The companion link only works for viewers once the server is reachable from outside (a tunnel like cloudflared or ngrok). Swap <code>localhost:…</code> for the tunnel address. With a tunnel, set <code>ADMIN_KEY</code> in .env.</div>
+  </div>
   <div class="panel">
     <h2>Status</h2>
     <div><span class="dot" id="d-ws"></span>server</div>
@@ -32,13 +45,15 @@
       <label>chaos <input type="number" id="s-chaos" min="0.25" max="3" step="0.25" style="width:64px"></label>
       <label><input type="checkbox" id="s-predictions"> race predictions</label>
       <label><input type="checkbox" id="s-daynight"> day/night by the clock</label>
+      <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5" style="width:64px"></label>
+      <label><input type="checkbox" id="s-webPlay"> viewers can play from the companion page</label>
       <label>animals <select id="s-species"><option value="cat">cats</option><option value="dog">dogs</option><option value="raccoon">raccoons</option><option value="otter">otters</option><option value="mixed">mixed (each chatter picks)</option></select></label>
       <label>holiday <select id="s-holiday"><option value="none">none</option><option value="halloween">halloween</option><option value="xmas">christmas</option></select></label>
       <label>room <select id="s-env"><option value="none">none (transparent)</option><option value="bedroom">bedroom</option><option value="kitchen">kitchen</option><option value="living">living room</option><option value="garden">garden</option></select></label>
       <button id="savesettings">Save</button>
     </div>
     <div class="hint">Companion page for viewers: <code id="playurl"></code> — they see the cats live and click to boop them.</div>
-    <div class="hint">Stream Deck: GET or POST <code>/api/event/&lt;name&gt;</code>, e.g. <code>http://localhost:8080/api/event/fish</code>.<br>
+    <div class="hint">Stream Deck: GET or POST <code>/api/event/&lt;name&gt;</code>, e.g. <code id="sdurl">http://localhost:8080/api/event/fish</code>.<br>
     Fake chat: <code>/api/chat?user=bob&amp;msg=!meow</code></div>
   </div>
 
@@ -143,11 +158,16 @@
   fetch('/api/usage?days=10').then(r=>r.json()).then(rows=>{ const el=$('#usage'); el.innerHTML=''; if(!rows.length){ el.textContent='nothing yet'; return; } for(const r of rows){ const d=document.createElement('div'); d.textContent=`${r.day}: ${r.commands} cmds · ${r.chatters} chatters · ${r.events} events · ${r.minutes} min online`; el.appendChild(d); } });
   // settings
   $('#playurl').textContent=location.origin+'/play';
+  const kq=KEY?'&key='+encodeURIComponent(KEY):'';
+  $('#obsurl').textContent=location.origin+'/?ui=0&bg=0'+kq; $('#ovlink').href='/?bg=0'+kq;
+  $('#botcmd').textContent='!cats → 🐾 play with the cats on stream: '+location.origin+'/play  ·  type !cat in chat to get your own';
+  for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent); b.textContent='Copied ✓'; }catch{ b.textContent='select + ctrl+C'; } setTimeout(()=>b.textContent='Copy',1600); };
+  $('#sdurl').textContent=location.origin+'/api/event/fish';
   if(KEY) for(const c of document.querySelectorAll('.hint code')) if(c.textContent.includes('/api/')) c.textContent+=(c.textContent.includes('?')?'&':'?')+'key=…';
-  const SKEYS=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos'];
-  const showSettings=s=>{ for(const k of SKEYS) $('#s-'+k).value=s[k]; $('#s-predictions').checked=!!s.predictions; $('#s-daynight').checked=!!s.daynight; $('#s-env').value=s.env||'none'; $('#s-species').value=s.species||'cat'; $('#s-holiday').value=s.holiday||'none'; };
+  const SKEYS=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos','volume'];
+  const showSettings=s=>{ for(const k of SKEYS) $('#s-'+k).value=s[k]; $('#s-predictions').checked=!!s.predictions; $('#s-daynight').checked=!!s.daynight; $('#s-webPlay').checked=!!s.webPlay; $('#s-env').value=s.env||'none'; $('#s-species').value=s.species||'cat'; $('#s-holiday').value=s.holiday||'none'; };
   fetch('/api/settings').then(r=>r.json()).then(showSettings);
-  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); };
+  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, webPlay:$('#s-webPlay').checked?1:0, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); };
 </script>
 </body>
 </html>

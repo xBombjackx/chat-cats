@@ -34,10 +34,14 @@ const pick = a => a[Math.floor(Math.random()*a.length)];
 const rnd = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const normA = a=>Math.atan2(Math.sin(a),Math.cos(a));
-function mat(c){ return new THREE.MeshLambertMaterial({color:c}); }
-function box(g,w,h,d,c,x,y,z){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c)); m.position.set(x,y,z); g.add(m); return m; }
+const _mats=new Map(), _geos=new Map(), _lv=new THREE.Vector3();
+function mat(c){ let m=_mats.get(c); if(!m){ m=new THREE.MeshLambertMaterial({color:c}); _mats.set(c,m); } return m; }
+function boxGeo(w,h,d){ const k=w+','+h+','+d; let g=_geos.get(k); if(!g){ g=new THREE.BoxGeometry(w,h,d); _geos.set(k,g); } return g; }
+function box(g,w,h,d,c,x,y,z){ const m=new THREE.Mesh(boxGeo(w,h,d),mat(c)); m.position.set(x,y,z); g.add(m); return m; }
 // flat marking on one face of a box (px/nx/py/pz/nz): a plane a hair off the surface, biased so it never z-fights
-function decal(parent,w,h,c,x,y,z,face){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshLambertMaterial({color:c,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})); const e=0.004;
+function decal(parent,w,h,c,x,y,z,face){ const gk='p'+w+','+h, mk='d'+c; let pg=_geos.get(gk), dm=_mats.get(mk);
+  if(!pg){ pg=new THREE.PlaneGeometry(w,h); _geos.set(gk,pg); } if(!dm){ dm=new THREE.MeshLambertMaterial({color:c,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); _mats.set(mk,dm); }
+  const m=new THREE.Mesh(pg,dm); const e=0.004;
   if(face==='pz') m.position.set(x,y,z+e); else if(face==='nz'){ m.position.set(x,y,z-e); m.rotation.y=Math.PI; } else if(face==='px'){ m.position.set(x+e,y,z); m.rotation.y=Math.PI/2; } else if(face==='nx'){ m.position.set(x-e,y,z); m.rotation.y=-Math.PI/2; } else { m.position.set(x,y+e,z); m.rotation.x=-Math.PI/2; }
   parent.add(m); return m; }
 function darken(c,f){ const k=new THREE.Color(c); k.multiplyScalar(f); return k.getHex(); }
@@ -122,7 +126,7 @@ const SPECIES={
 };
 const SPAWN_CMDS={cat:'cat',kitty:'cat',dog:'dog',pup:'dog',puppy:'dog',doggo:'dog',raccoon:'raccoon',trashpanda:'raccoon',otter:'otter'};
 let SPECIES_MODE='cat';   // what a spawn command produces: one species for the whole channel, or 'mixed' (each command spawns its own)
-const voice=(c,k)=>{ const S=SPECIES[c.look.species]||SPECIES.cat; return pick(S.say[k]||SPECIES.cat.say[k]); };
+const voice=(c,k)=>{ SFX(k,c); const S=SPECIES[c.look.species]||SPECIES.cat; return pick(S.say[k]||SPECIES.cat.say[k]); };
 
 // ---------- cat ----------
 class Cat {
@@ -174,10 +178,10 @@ class Cat {
     this.shadow.rotation.x=-Math.PI/2; this.shadow.position.y=0.1; this.shadow.renderOrder=1; g.add(this.shadow);
     this.g.rotation.y = this.facing;
   }
-  say(text, cls=''){ if(this.bubbleEl) this.bubbleEl.remove(); const d=document.createElement('div'); d.className='bubble '+cls; d.textContent=text; labels.appendChild(d); this.bubbleEl=d; clearTimeout(this.bt); this.bt=setTimeout(()=>{d.remove(); if(this.bubbleEl===d) this.bubbleEl=null;}, cls==='pow'?600:2600); }
+  say(text, cls=''){ if(cls==='pow') SFX('bonk'); if(this.bubbleEl) this.bubbleEl.remove(); const d=document.createElement('div'); d.className='bubble '+cls; d.textContent=text; labels.appendChild(d); this.bubbleEl=d; clearTimeout(this.bt); this.bt=setTimeout(()=>{d.remove(); if(this.bubbleEl===d) this.bubbleEl=null;}, cls==='pow'?600:2600); }
   reserve(p){ this.releaseProp(); p.users++; this.prop=p; p.taken=p.taken||new Set(); this.slot=0; while(p.taken.has(this.slot)) this.slot++; p.taken.add(this.slot); }
   releaseProp(){ if(this.prop){ this.prop.users--; this.prop.taken?.delete(this.slot); this.prop=null; } }
-  walkTo(x,z,speed,keep){ if(this.onProp) this.dismountNow(); if(!keep) this.releaseProp(); this.target=freePoint(x,z); this.speed=speed||2.2*this.T.speed; this.bestD=Infinity; this.stuckT=0; this.slides=0; this.slideUntil=0; this.pushedT=0; this.setState('walk'); }
+  walkTo(x,z,speed,keep){ if(this.onProp) this.dismountNow(); if(!keep) this.releaseProp(); this.target=freePoint(x,z); this.speed=speed||2.2*this.T.speed; this.bestD=Infinity; this.stuckT=0; this.slides=0; this.slideUntil=0; this.pushedT=0; this.steerX=null; this.steerZ=null; this.setState('walk'); }
   setName(n){ this.name=n; this.tag.textContent=this.afk?n+' 💤':this.key===cotdKey?n+' ✨':n; }
   setAfk(on){ this.afk=on; this.tag.textContent=on?this.name+' 💤':this.name; if(!on){ if(this.onProp) this.dismount(); else this.giveUp(); return; }
     this.following=null; this.giveUp(); this.say(pick(['brb','💤','afk'])); const bx=props.find(p=>p.type==='box'&&p.users<1);
@@ -188,7 +192,7 @@ class Cat {
   giveUp(){ this.sneakTarget=null; if(this.onProp) this.dismountNow(); this.target=null; this.onArrive=null; this.releaseProp(); this.noCollide=false; if(this.pal){ this.pal.noCollide=false; this.pal=null; } this.setState('idle'); this.timer=rnd(0.5,1.5); }
   setState(s){ if(this.state==='sleep' && s!=='sleep' && !this.anim) this.resetAnim(); if(s==='sleep' && this.state!=='sleep') stat(this,'naps'); this.state=s; this.t=0; }   // sleeping poses need undoing
   // one-shot actions
-  jump(){ if(this.jumpT<0) this.jumpT=0; }
+  jump(){ if(this.jumpT<0){ this.jumpT=0; SFX('hop',this); } }
   play(name,dur,keepProp){ if(this.anim) this.resetAnim(); if(!keepProp&&!this.onProp&&!PROP_ANIMS.includes(name)) this.releaseProp(); this.target=null; if(this.state!=='idle') this.setState('idle'); this.timer=dur+1; this.anim={name,dur,t:0}; }
   resetAnim(){ const b=this.body; this.anim=null; b.rotation.x=0; b.rotation.z=0; b.position.z=0; b.position.x=0; b.scale.copy(this.baseScale); this.tongue.visible=false; this.tongue.scale.y=1; b.position.y=0; this.g.position.y=this.elev; this.tail.rotation.x=0;
     for(const l of this.legs){ l.rotation.x=0; l.rotation.z=0; l.position.y=0.4; } this.ears[0].rotation.x=this.ears[1].rotation.x=0; this.head.rotation.set(0,this.head.rotation.y,0); this.head.position.copy(this.headPos); for(const e of this.eyes) e.scale.setScalar(1); }
@@ -208,19 +212,35 @@ class Cat {
     // lying states
     const posed = s==='sleep' && this.sleepStyle!=='loaf' && !this.inBox && !this.anim;   // side / back sleepers
     const lying = s==='loaf' || this.inBox || (s==='sleep' && !posed);
-    if(!this.anim){ b.position.y = this.inBox ? (this.hiding ? -0.85 : -0.3) : lying ? -0.3 : 0; }   // hiding = fully ducked, ear tips showing
+    if(!this.anim && !posed){
+      let targetY = 0;
+      if(this.inBox) targetY = this.hiding ? -0.85 : -0.3;
+      else if(lying) targetY = -0.3;
+      else if(s==='sit') targetY = 0.08;
+      else targetY = 0;
+      const blendK = Math.min(1, dt * 9);
+      const base = b.position.y - (this.lastBob||0); this.lastBob = 0;
+      b.position.y = base + (targetY - base) * blendK;
+      const targetRotZ = s==='sit' ? -0.28 : 0;
+      b.rotation.z += (targetRotZ - b.rotation.z) * blendK;
+    } else this.lastBob = 0;
     if(this.inBox && this.hiding && !this.anim && !PLAY && !busy){ const st=this.sneakTarget;
       if(st&&!st.dead&&Math.hypot(st.g.position.x-g.position.x,st.g.position.z-g.position.z)<3.2){ this.hiding=false; sneakPounce(this); }
       else { const v=near(this,2.4,c=>c.state==='walk'&&!c.noCollide&&!c.onProp&&!c.anim); if(v) ambush(this,v); } }
-    for(const l of this.legs) l.visible = !lying;
+    for(const l of this.legs) l.visible = !lying || b.position.y > -0.22;
     if(posed){ const br=Math.sin(now*1.5+this.ph)*0.03;
       if(this.sleepStyle==='side'){ b.rotation.x=1.35; b.position.y=0.22+br; this.head.rotation.z=0.25; this.head.rotation.y=0; for(let i=0;i<4;i++) this.legs[i].rotation.z=(i%2?0.45:-0.5)+Math.sin(now*0.7+i)*0.08; }
       else { b.rotation.x=Math.PI; b.position.y=0.95+br; this.head.position.set(this.headPos.x+0.35,this.headPos.y-0.95,0); this.head.rotation.set(0,0,-0.9); for(let i=0;i<4;i++) this.legs[i].rotation.z=Math.sin(now*0.8+i)*0.25+(i>1?0.3:-0.3); } }
 
+    const prevX = g.position.x, prevZ = g.position.z;
     if(this.mirror){   // companion page: position/state come from the overlay over the wire
       const n=this.net; if(n){ const k=Math.min(1,dt*8); g.position.x+=(n.x-g.position.x)*k; g.position.z+=(n.z-g.position.z)*k; this.facing=n.f; }
-      if(this.moving){ for(let i=0;i<4;i++) this.legs[i].rotation.z = Math.sin(now*9 + (i%2?Math.PI:0) + (i>1?Math.PI/2:0))*0.6; b.position.y = Math.abs(Math.sin(now*9))*0.06; }
-      else for(const l of this.legs) l.rotation.z *= 0.8;
+      const actualMoved = Math.hypot(g.position.x-prevX, g.position.z-prevZ);
+      if(this.moving && actualMoved > 1e-4){
+        this.walkPhase = (this.walkPhase||0) + actualMoved * 5.2;
+        for(let i=0;i<4;i++) this.legs[i].rotation.z = Math.sin(this.walkPhase + (i%2?Math.PI:0) + (i>1?Math.PI/2:0))*0.6;
+        b.position.y = Math.abs(Math.sin(this.walkPhase))*0.06;
+      } else for(const l of this.legs) l.rotation.z *= Math.pow(0.01, dt);
       if(s==='sit'){ b.rotation.z=-0.28; b.position.y=0.1; } else if(!lying) b.rotation.z*=0.8;
     } else if(s==='walk' && this.target){
       const dx=this.target.x-g.position.x, dz=this.target.z-g.position.z, d=Math.hypot(dx,dz);
@@ -235,21 +255,30 @@ class Cat {
         if(obstacles.length){ const o=obstaclePush(g.position.x,g.position.z,1.4); if(o.nx||o.nz){ const into=vx*o.nx+vz*o.nz; if(into<0){ vx-=into*o.nx; vz-=into*o.nz; }   // slide along room furniture
           if(Math.hypot(vx,vz)<0.35){ const r=o.rect; if(o.nx) vz+=(g.position.z<(r.z0+r.z1)/2)?-1:1; else vx+=(g.position.x<(r.x0+r.x1)/2)?-1:1; }   // head-on: go round the nearer end
           vx+=o.nx*0.35; vz+=o.nz*0.35; } }
-        for(const q of zoneQuads){ const {d,e}=zoneDepth(q,g.position.x,g.position.z); if(d<ZONE_PAD+0.8){ const into=vx*e.nx+vz*e.nz; if(into<0){ vx-=into*e.nx; vz-=into*e.nz; }   // slide along the zone edge
-          if(d<ZONE_PAD){ const w=(ZONE_PAD-d)*2; vx+=e.nx*w; vz+=e.nz*w; } } }
+        for(const q of zoneQuads){ const {d:zd,e}=zoneDepth(q,g.position.x,g.position.z); if(zd<ZONE_PAD+0.8){ const into=vx*e.nx+vz*e.nz; if(into<0){ vx-=into*e.nx; vz-=into*e.nz; }   // slide along the zone edge
+          if(zd<ZONE_PAD){ const w=(ZONE_PAD-zd)*2; vx+=e.nx*w; vz+=e.nz*w; } } }
         if(this.slideUntil>now){ const a=this.slideDir*1.25, cx=vx*Math.cos(a)-vz*Math.sin(a), cz=vx*Math.sin(a)+vz*Math.cos(a); vx=cx; vz=cz; }   // sliding round whatever we're stuck on
         const vl=Math.hypot(vx,vz)||1; vx/=vl; vz/=vl;
-        const st=Math.min(d,this.speed*dt); g.position.x=clamp(g.position.x+vx*st,-XMAX,XMAX); g.position.z=clamp(g.position.z+vz*st,ZMIN,ZMAX); this.facing=Math.atan2(-vz,vx);
-        for(let i=0;i<4;i++) this.legs[i].rotation.z = Math.sin(now*this.speed*4 + (i%2?Math.PI:0) + (i>1?Math.PI/2:0))*0.6;
-        b.position.y = Math.abs(Math.sin(now*this.speed*4))*0.06; }
+        this.steerX = this.steerX != null ? this.steerX + (vx - this.steerX)*Math.min(1, dt*10) : vx;
+        this.steerZ = this.steerZ != null ? this.steerZ + (vz - this.steerZ)*Math.min(1, dt*10) : vz;
+        const sl=Math.hypot(this.steerX,this.steerZ)||1; const mx=this.steerX/sl, mz=this.steerZ/sl;
+        const st=Math.min(d,this.speed*dt); g.position.x=clamp(g.position.x+mx*st,-XMAX,XMAX); g.position.z=clamp(g.position.z+mz*st,ZMIN,ZMAX); this.facing=Math.atan2(-mz,mx);
+        const actualMoved = Math.hypot(g.position.x-prevX, g.position.z-prevZ);
+        if(actualMoved > 1e-4){
+          this.walkPhase = (this.walkPhase||0) + actualMoved * 5.2;
+          for(let i=0;i<4;i++) this.legs[i].rotation.z = Math.sin(this.walkPhase + (i%2?Math.PI:0) + (i>1?Math.PI/2:0))*0.6;
+          this.lastBob = Math.abs(Math.sin(this.walkPhase))*0.05; b.position.y += this.lastBob;
+        } else {
+          for(const l of this.legs) l.rotation.z *= Math.pow(0.01, dt);
+        }
+      }
     } else {
-      for(const l of this.legs) l.rotation.z *= 0.8;
+      for(const l of this.legs) l.rotation.z *= Math.pow(0.01, dt);
       if(s==='idle'){ this.timer-=dt; if(this.timer<=0) this.pickIdle();
         if(!PLAY && !this.anim && Math.random()<dt*0.02){ if(this.hunger>0.85) this.say(pick(['😾','hungry…','grr','feed me'])); else if(this.hunger<0.15) this.say(voice(this,'purr')); }   // mood shows
         if(!PLAY && !this.anim && !this.noCollide){ this.glanceT=(this.glanceT??rnd(0.5,2))-dt; if(this.glanceT<=0){ this.glanceT=rnd(1,2.5); const o=near(this,3.5); if(o && Math.random()<0.6){ this.gaze={x:o.g.position.x,z:o.g.position.z,until:now+rnd(1.2,2.5)}; if(Math.abs(normA(Math.atan2(-(o.g.position.z-g.position.z), o.g.position.x-g.position.x)-this.facing))>1.2) faceAt(this,o); const aff=affinity(this,o);
           if((aff<-0.55 || (this.T.hiss>2 && aff<0.2)) && Math.random()<0.35*this.T.hiss){ this.play('arch',0.8); this.say(voice(this,'hiss')); } else if(aff>0.55 && Math.random()<0.2*this.T.greet) this.say(voice(this,'purr')); } } } }
-      if(s==='sit'){ b.rotation.z = -0.28; b.position.y=0.1; this.head.rotation.x = Math.sin(now*0.8)*0.12; this.timer-=dt; if(this.timer<=0){ this.setState('idle'); this.timer=1; } }
-      else if(!lying) b.rotation.z *= 0.8;
+      if(s==='sit'){ this.head.rotation.x = Math.sin(now*0.8)*0.12; this.timer-=dt; if(this.timer<=0){ this.setState('idle'); this.timer=1; } }
       if(s==='loaf'){ this.timer-=dt; if(this.timer<=0){ this.setState('idle'); this.timer=1; } }
       if(s==='sleep'){ this.timer-=dt; if(Math.floor(this.t)!==Math.floor(this.t-dt) && Math.floor(this.t)%2===0) this.say('z'.repeat(1+Math.floor(this.t)%3)); if(this.timer<=0){ this.setState('idle'); this.play('stretch',1.5); } }
       if(s==='groom'){ const lick=Math.abs(Math.sin(now*10)); this.head.rotation.z = -0.25+Math.sin(now*10)*0.15; this.head.position.y=this.headPos.y-0.1+lick*0.06;   // head down, tongue out, paw up to the face
@@ -265,7 +294,9 @@ class Cat {
       if(this.gaze && now<this.gaze.until) yaw=clamp(normA(Math.atan2(-(this.gaze.z-g.position.z), this.gaze.x-g.position.x)-this.facing),-1.1,1.1);
       if(s==='walk'){ pitch+=Math.sin(now*this.speed*4)*0.06; yaw+=clamp((this.turn||0)*0.8,-0.6,0.6); }
       const k=Math.min(1,dt*6); this.head.rotation.y+=(yaw-this.head.rotation.y)*k; this.head.rotation.z+=(pitch-this.head.rotation.z)*k; }
-    const ry = this.facing; let dr=((ry-g.rotation.y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; this.turn=dr; g.rotation.y += dr*Math.min(1,dt*10);
+    const ry = this.facing; let dr=((ry-g.rotation.y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; this.turn=dr;
+    const turnMax = dt * 9.5;
+    g.rotation.y += Math.sign(dr) * Math.min(Math.abs(dr), Math.max(Math.abs(dr)*dt*8, turnMax));
     // jump
     if(this.jumpT>=0){ this.jumpT+=dt*1.8; const p=this.jumpT; if(p>=1){this.jumpT=-1; g.position.y=this.elev; this.shadow.scale.setScalar(1);} else { g.position.y=this.elev+Math.sin(p*Math.PI)*1.3*(this.jumpScale||1); const sc=1-Math.sin(p*Math.PI)*0.4; this.shadow.scale.setScalar(sc); } }
     // spin
@@ -305,8 +336,12 @@ class Cat {
       }
       if(p>=1){ this.resetAnim(); if(A.name!=='hop' && !this.onProp) this.releaseProp(); }   // parked cats keep their reservation until they dismount
     }
-    // labels
-    const v=new THREE.Vector3(g.position.x, g.position.y+ (lying?this.h*0.73:this.h), g.position.z).project(camera);
+  }
+  updateLabels(){
+    if(this.dead) return;
+    const posed = this.state==='sleep' && this.sleepStyle!=='loaf' && !this.inBox && !this.anim;
+    const lying = this.state==='loaf' || this.inBox || (this.state==='sleep' && !posed);
+    const g=this.g, v=_lv.set(g.position.x, g.position.y+ (lying?this.h*0.55:this.h*0.8), g.position.z).project(camera);
     const sx=(v.x+1)/2*innerWidth, sy=(1-v.y)/2*innerHeight;
     this.tag.style.left=sx+'px'; this.tag.style.top=sy+'px';
     if(this.bubbleEl){ this.bubbleEl.style.left=sx+'px'; this.bubbleEl.style.top=(sy-18)+'px'; }
@@ -407,7 +442,7 @@ const log = document.getElementById('log');
 const net = { send(){} };   // replaced by net.js when the server is around
 function logLine(user, msg, note){ if(window.parent!==window) try{ parent.postMessage({type:'log',user,msg,note:note||''},'*'); }catch{}   // demo page shows a chat feed
   const d=document.createElement('div'); d.innerHTML=`<b></b>: <span></span><span style="opacity:.6"></span>`; const [m,n]=d.querySelectorAll('span'); d.querySelector('b').textContent=user; m.textContent=msg; n.textContent=note?` — ${note}`:''; log.prepend(d); while(log.children.length>30) log.lastChild.remove(); }
-const stat=(cat,name)=>{ if(!PLAY&&cat&&!cat.dead) net.send({type:'stat', key:cat.key, name}); };   // cozy leaderboards
+const stat=(cat,name)=>{ if(name==='wins') SFX('win'); if(!PLAY&&cat&&!cat.dead) net.send({type:'stat', key:cat.key, name}); };   // cozy leaderboards
 let cotdKey=null;
 function crownCotd(c){ if(!c||c.key!==cotdKey) return; c.tag.classList.add('cotd'); c.tag.textContent=c.name+' ✨'; c.say('cat of the day ✨'); }
 function findCat(name){ name=name.toLowerCase(); if(!name) return null; for(const c of cats.values()) if(c.name.toLowerCase()===name||c.key.split(':')[1]===name) return c;
@@ -415,7 +450,7 @@ function findCat(name){ name=name.toLowerCase(); if(!name) return null; for(cons
 function removeCat(cat){ cat.remove(); cats.delete(cat.key); }
 function spawnCat(key, name, look, quiet){
   if(!PLAY && cats.size>=MAX_CATS){ let old=null; for(const c of cats.values()) if(!old||(c.visitor&&!old.visitor)||(c.visitor===old.visitor&&c.last<old.last)) old=c; if(old){ old.say('bye'); removeCat(old); } }   // evict: raid visitors first, then least recently active
-  const cat=new Cat(key, name, look); cats.set(key,cat); if(!quiet) cat.say('hi!'); return cat;
+  const cat=new Cat(key, name, look); cats.set(key,cat); if(!quiet){ cat.say('hi!'); SFX('pop'); } return cat;
 }
 
 function handleChat(user, msg, key, away, lvl){
@@ -479,6 +514,7 @@ function handleChat(user, msg, key, away, lvl){
   logLine(user, msg, note);
 }
 function zoomies(cat, secs){
+  SFX('whoosh');
   const end = performance.now()+secs*1000;
   const go=()=>{ if(cat.dead||performance.now()>end){ cat.spin(); return; } cat.walkTo(rnd(-XMAX,XMAX), rnd(ZMIN,ZMAX), 7); cat.onArrive=()=>{ if(Math.random()<0.4) cat.jump(); go(); }; };
   go();
@@ -554,7 +590,7 @@ const events = {
     setTimeout(()=>{ if(!vac) return; const r=[...cats.values()].filter(c=>!c.dead&&!c.onProp&&!c.riding&&(c.trait==='zoomy'||c.trait==='chill')&&Math.hypot(c.g.position.x-vac.mesh.position.x,c.g.position.z-vac.mesh.position.z)<7);   // one brave one hops on for a ride
       if(r.length&&Math.random()<0.7){ const c=pick(r); c.giveUp(); c.riding=true; c.noCollide=true; c.elev=0.35; c.setState('sit'); c.timer=99; c.say(pick(['wheee','🤖🐾','taxi!'])); } }, 2200);
     setTimeout(()=>{ if(vac){ scene.remove(vac.mesh); vac=null; } for(const c of cats.values()){ if(c.riding){ c.riding=false; c.noCollide=false; c.elev=0; c.g.position.y=0; c.g.position.x=clamp(c.g.position.x,-XMAX,XMAX); c.say('again!'); c.giveUp(); } else if(!c.dead&&Math.random()<0.5) c.say(pick(['…','phew','😾'])); } }, 9500); },
-  doorbell(){ banner('🔔 ding dong',2000); toast('doorbell');
+  doorbell(){ SFX('ding'); banner('🔔 ding dong',2000); toast('doorbell');
     for(const c of cats.values()){ if(c.onProp){ c.say('👀'); continue; } c.giveUp(); c.say(pick(['!!','who?','😨'])); const side=c.g.position.x<0?-1:1; c.walkTo(side*(XMAX-0.3), ZMIN+rnd(0.3,1.5), 5.5); c.onArrive=()=>{ c.facing=-Math.PI/2; c.setState('sit'); c.timer=rnd(5,8); }; }
     setTimeout(()=>{ let i=0; for(const c of cats.values()){ if(c.onProp) continue; setTimeout(()=>{ if(c.dead) return; c.giveUp(); c.facing=Math.atan2(-((ZMIN+ZMAX)/2-c.g.position.z), rnd(-4,4)-c.g.position.x); c.play('stalk',2.6);   // creep back one by one
       setTimeout(()=>{ if(!c.dead){ c.say(pick(['…','all clear?','👀'])); c.timer=rnd(0.5,2); } },2700); }, i++*rnd(400,900)); } }, 5000); },
@@ -855,11 +891,11 @@ if(q.get('env')){ envLocked=true; setEnv(q.get('env')); }
 if(q.get('holiday')) setHoliday(q.get('holiday'));
 document.querySelectorAll('[data-holiday]').forEach(b=>b.onclick=()=>{ setHoliday(b.dataset.holiday); fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':q.get('key')||''},body:JSON.stringify({holiday:b.dataset.holiday})}).catch(()=>{}); });
 // full settings on the overlay panel (needs the server; the demo just applies the cat cap locally)
-(function(){ const F=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos'], key=q.get('key')||''; const el=id=>document.getElementById(id);
-  const show=s=>{ for(const k of F) el('s-'+k).value=s[k]; el('s-predictions').checked=!!s.predictions; el('s-daynight').checked=!!s.daynight; el('s-note').textContent='saved on the server'; };
+(function(){ const F=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos','volume'], key=q.get('key')||''; const el=id=>document.getElementById(id);
+  const show=s=>{ for(const k of F) el('s-'+k).value=s[k]; el('s-predictions').checked=!!s.predictions; el('s-daynight').checked=!!s.daynight; el('s-webPlay').checked=!!s.webPlay; el('s-note').textContent='saved on the server'; };
   fetch('/api/settings',{headers:{'x-key':key}}).then(r=>r.ok?r.json():Promise.reject()).then(show).catch(()=>{ el('s-note').textContent='no server here — only the cat cap applies, locally'; });
-  el('savesettings').onclick=async()=>{ const body={predictions:el('s-predictions').checked?1:0, daynight:el('s-daynight').checked?1:0}; for(const k of F){ const v=el('s-'+k).value.trim(); if(v!==''&&Number.isFinite(+v)) body[k]=+v; }   // blank = keep
-    if(body.maxCats>0) MAX_CATS=body.maxCats; DAYNIGHT=!!body.daynight; applyTimeOfDay(); if(body.autoRefillMin>=0) AUTO_REFILL_MIN=body.autoRefillMin; if(body.chaos>0) CHAOS=body.chaos;
+  el('savesettings').onclick=async()=>{ const body={predictions:el('s-predictions').checked?1:0, daynight:el('s-daynight').checked?1:0, webPlay:el('s-webPlay').checked?1:0}; for(const k of F){ const v=el('s-'+k).value.trim(); if(v!==''&&Number.isFinite(+v)) body[k]=+v; }   // blank = keep
+    if(body.maxCats>0) MAX_CATS=body.maxCats; DAYNIGHT=!!body.daynight; applyTimeOfDay(); if(body.autoRefillMin>=0) AUTO_REFILL_MIN=body.autoRefillMin; if(body.chaos>0) CHAOS=body.chaos; if(body.volume!=null) SFX.volume(body.volume);
     try{ const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':key},body:JSON.stringify(body)}); if(r.ok){ show(await r.json()); toast('settings saved'); } else throw 0; }catch{ el('s-note').textContent='applied locally (no server)'; } }; })();
 document.querySelectorAll('[data-species]').forEach(b=>b.onclick=()=>{ SPECIES_MODE=b.dataset.species; toast('animals: '+b.dataset.species); fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':q.get('key')||''},body:JSON.stringify({species:b.dataset.species})}).catch(()=>{}); });
 document.querySelectorAll('[data-env]').forEach(b=>b.onclick=()=>{ setEnv(b.dataset.env); fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':q.get('key')||''},body:JSON.stringify({env:b.dataset.env})}).catch(()=>{}); });
@@ -870,13 +906,13 @@ rebuildZones();
 let watchers=0, lastState='';
 if(!PLAY) setInterval(()=>{ if(!cats.size) return; net.send({type:'pos', cats:[...cats.values()].filter(c=>!c.dead&&!c.key.startsWith('raid:')).map(c=>[c.key,+c.g.position.x.toFixed(1),+c.g.position.z.toFixed(1)])}); }, 20000);   // resume where they were
 if(!PLAY) setInterval(()=>{ if(!watchers) return;
-  const payload=JSON.stringify({type:'state', cats:[...cats.values()].map(c=>[c.key,c.name,+c.g.position.x.toFixed(2),+c.g.position.z.toFixed(2),+c.facing.toFixed(2),c.state,c.bubbleEl?c.bubbleEl.textContent:'',c.g.position.y>0.05?1:0,`${c.look.body}/${c.look.eyes}/${c.look.pattern}/${c.look.hat}/${c.look.size||'adult'}/${c.look.species||'cat'}`])});
+  const payload=JSON.stringify({type:'state', cats:[...cats.values()].map(c=>[c.key,c.name,+c.g.position.x.toFixed(2),+c.g.position.z.toFixed(2),+c.facing.toFixed(2),c.state,c.bubbleEl?c.bubbleEl.textContent:'',c.g.position.y>0.05?1:0,`${c.look.body}/${c.look.eyes}/${c.look.pattern}/${c.look.hat}/${c.look.size||'adult'}/${c.look.species||'cat'}/${c.look.acc||'none'}/${c.look.spots||''}`])});
   if(payload===lastState) return; lastState=payload; net.send(JSON.parse(payload)); }, 125);
 function applyState(m){
   const seen=new Set();
   for(const [key,name,x,z,f,state,bubble,jumping,lk] of m.cats){ seen.add(key); let c=cats.get(key);
-    if(!c){ const [body,eyes,pattern,hat,size,species]=lk.split('/'); c=spawnCat(key,name,{body,eyes,pattern,hat,size,species},true); c.mirror=true; c.g.position.set(x,0,z); c.g.rotation.y=f; c.lk=lk; }
-    else if(c.lk!==lk){ const [body,eyes,pattern,hat,size,species]=lk.split('/'); c.look={body,eyes,pattern,hat,size,species}; c.build(); c.lk=lk; }
+    if(!c){ const [body,eyes,pattern,hat,size,species,acc,spots]=lk.split('/'); c=spawnCat(key,name,{body,eyes,pattern,hat,size,species,acc,spots:spots||undefined},true); c.mirror=true; c.g.position.set(x,0,z); c.g.rotation.y=f; c.lk=lk; }
+    else if(c.lk!==lk){ const [body,eyes,pattern,hat,size,species,acc,spots]=lk.split('/'); c.look={body,eyes,pattern,hat,size,species,acc,spots:spots||undefined}; c.build(); c.lk=lk; }
     if(Math.hypot(c.g.position.x-x,c.g.position.z-z)>4) c.g.position.set(x,0,z);   // teleport → snap
     c.net={x,z,f}; c.moving=state==='walk'; if(c.state!==state) c.setState(state);
     if(bubble && bubble!==c.lastBubble) c.say(bubble); c.lastBubble=bubble;
@@ -897,9 +933,52 @@ if(PLAY){
   document.body.classList.add('hidden','play');
   const cen=document.createElement('div'); cen.id='census'; document.body.appendChild(cen);
   const hint=document.createElement('div'); hint.id='playhint'; hint.textContent='connecting…'; document.body.appendChild(hint);
-  canvas.addEventListener('pointerdown',e=>{ ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.target.closest('#play-ui')) return;
+    ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
     if(!ray.ray.intersectPlane(floor,hit)) return; net.send({type:'poke', x:hit.x, z:hit.z});
-    const r=document.createElement('div'); r.className='ripple'; r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; labels.appendChild(r); setTimeout(()=>r.remove(),600); });
+    const r=document.createElement('div'); r.className='ripple'; r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; labels.appendChild(r); setTimeout(()=>r.remove(),600);
+  });
+
+  // ---------- companion pad: viewers drive their own pet without typing in chat ----------
+  const store={ get:k=>{ try{ return localStorage.getItem(k); }catch{ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch{} } };
+  const $=id=>document.getElementById(id);
+  let myName=store.get('chatcats_user')||''; if(!myName){ myName='visitor_'+Math.floor(100+Math.random()*900); store.set('chatcats_user',myName); }
+  const myKey=()=>'web:'+myName.toLowerCase(), mine=()=>cats.get(myKey());
+  const nameInput=$('play-username'), modal=$('play-modal'), status=$('play-status');
+  nameInput.value=myName;
+  nameInput.addEventListener('change',()=>{ const clean=nameInput.value.replace(/[^\w]/g,'').slice(0,20);
+    if(clean && clean!==myName){ myName=clean; store.set('chatcats_user',clean); } nameInput.value=myName; refresh(); });
+  let cooldownUntil=0;
+  window.onPadCooldown=ms=>{ cooldownUntil=performance.now()+ms; };
+  function send(cmd){ if(performance.now()<cooldownUntil) return false; cooldownUntil=performance.now()+2500; net.send({type:'cmd', user:myName, cmd}); return true; }
+  // dock state, own-cat highlight and cooldown countdown, a few times a second
+  function refresh(){ const c=mine(), left=Math.max(0,Math.ceil((cooldownUntil-performance.now())/1000));
+    document.body.classList.toggle('has-pet',!!c);
+    status.textContent=c?(left?`⏳ ${left}s`:'your pet is in the room — tap to play'):'no pet yet — style one to join!';
+    for(const b of document.querySelectorAll('#play-dock .dock-btn')) b.disabled=!!left;
+    for(const o of cats.values()) o.tag.classList.toggle('me',o===c); }
+  setInterval(refresh,250);
+  for(const b of document.querySelectorAll('#play-dock .dock-btn')) b.addEventListener('click',e=>{ e.stopPropagation();
+    if(!mine()){ openModal(); return; } if(send(b.dataset.cmd)) refresh(); });
+  // customizer
+  function openModal(){ $('opt-species-wrap').hidden=SPECIES_MODE!=='mixed'; const c=mine(); if(c) for(const [id,v] of [['opt-body',c.look.body],['opt-eyes',c.look.eyes],['opt-pattern',c.look.pattern],['opt-hat',c.look.hat||'none'],['opt-acc',c.look.acc||'none'],['opt-size',c.look.size||'adult'],['opt-species',c.look.species]]) for(const x of $(id).children) x.classList.toggle('on',x.dataset.val===v);
+    modal.hidden=false; }
+  $('play-btn-restyle').addEventListener('click',e=>{ e.stopPropagation(); openModal(); });
+  $('modal-close').addEventListener('click',e=>{ e.stopPropagation(); modal.hidden=true; });
+  modal.addEventListener('click',e=>{ if(e.target===modal) modal.hidden=true; });
+  modal.addEventListener('pointerdown',e=>e.stopPropagation());
+  const swatches=(id,map)=>{ const seen=new Set(); for(const [name,hex] of Object.entries(map)){ if(seen.has(hex)) continue; seen.add(hex);
+    const b=document.createElement('button'); b.className='swatch-btn'; b.dataset.val=name; b.title=name; b.style.background='#'+hex.toString(16).padStart(6,'0'); $(id).appendChild(b); }
+    $(id).firstChild.classList.add('on'); };
+  swatches('opt-body',COLORS); swatches('opt-eyes',EYES);
+  for(const g of document.querySelectorAll('#play-modal .pill-group, #play-modal .swatch-grid')) g.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; for(const x of g.children) x.classList.toggle('on',x===b); });
+  $('btn-spawn-pet').addEventListener('click',e=>{ e.stopPropagation();
+    const v=id=>$(id).querySelector('.on')?.dataset.val;
+    const species=SPECIES_MODE==='mixed'?v('opt-species'):'cat';   // any spawn command makes the room's species outside mixed mode
+    let cmd=`!${species} ${v('opt-body')} ${v('opt-pattern')} eyes ${v('opt-eyes')} ${v('opt-hat')} ${v('opt-size')}`;
+    cmd+=' '+(v('opt-acc')==='none'?'noacc':v('opt-acc'));
+    cooldownUntil=0; if(send(cmd)){ modal.hidden=true; status.textContent='✨ on its way…'; } });
 }
 
 function defaultProps(){ spawnProp('bowl',-6,1.5); spawnProp('water',-4.5,1.8); spawnProp('post',7,-3); spawnProp('toy',2,0); spawnProp('box',-8.5,-4); spawnProp('perch',3.5,-5.5); }
@@ -909,6 +988,8 @@ function applyInit(m){
   if(m.maxCats) MAX_CATS=m.maxCats;
   if(!envLocked && m.env) setEnv(m.env);
   if(m.species) SPECIES_MODE=m.species;
+  if(m.volume!=null) SFX.volume(m.volume);
+  if(m.webPlay!=null) document.body.classList.toggle('nopad',!+m.webPlay);
   if(m.holiday!=null && !q.get('holiday')) setHoliday(m.holiday);
   if(m.autoRefillMin!=null) AUTO_REFILL_MIN=+m.autoRefillMin;
   if(m.chaos!=null) CHAOS=+m.chaos;
@@ -996,9 +1077,17 @@ function banner(text, ms){ bannerEl.textContent=text||''; bannerEl.classList.tog
 // cat race: !join during the window, line up, (optional twitch prediction window), 3-2-1, run right with bursts and distractions. Winner wears a crown until the next race.
 const race={ phase:'idle', racers:[], finished:[], t:0, opts:{}, winner:null, champion:null, butterfly:null };
 // generic join window used by the smaller games
+// join window card: countdown ring + who's in, for races and minigames. Closes itself when the window ends.
+function joinCard(title, secs, players, stillOpen){ document.getElementById('joincard')?.remove(); const el=document.createElement('div'); el.id='joincard';
+  el.innerHTML='<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" class="trk"/><circle cx="18" cy="18" r="15.5" class="arc"/></svg><div class="n"></div><div class="txt"><b></b><span>type <kbd>!join</kbd></span><i></i></div>';
+  el.querySelector('b').textContent=title; document.body.appendChild(el); const end=performance.now()+secs*1000, arc=el.querySelector('.arc');
+  const tick=()=>{ const left=(end-performance.now())/1000; if(left<=0||!stillOpen()){ el.classList.add('out'); setTimeout(()=>el.remove(),400); return; }
+    arc.style.strokeDashoffset=97.4*(1-left/secs); el.querySelector('.n').textContent=Math.ceil(left); el.classList.toggle('hurry',left<5);
+    const ps=players(); el.querySelector('i').textContent=ps.length?`${ps.length} in: `+ps.slice(-5).map(c=>c.name).join(', ')+(ps.length>5?'…':''):'nobody yet'; setTimeout(tick,200); };
+  tick(); }
 const game={ name:null, phase:'idle', players:[], onStart:null,
   open(name, secs, onStart){ if(this.phase!=='idle'||race.phase!=='idle'||PLAY) return false; this.name=name; this.phase='join'; this.players=[]; this.onStart=onStart;
-    banner(`${name} — type !join`); toast(name+': join window'); for(const c of cats.values()) if(Math.random()<0.4) c.say(pick(['!join','me!','🙋']));
+    banner(name.includes('!join')?name:`${name} — type !join`); toast(name+': join window'); joinCard(name.split(' — ')[0], secs, ()=>this.players, ()=>this.phase==='join'); for(const c of cats.values()) if(Math.random()<0.4) c.say(pick(['!join','me!','🙋']));
     setTimeout(()=>{ if(this.phase!=='join') return; if(this.players.length<3){ for(const c of [...cats.values()].filter(c=>!c.dead&&!this.players.includes(c)).sort(()=>Math.random()-0.5).slice(0,4-this.players.length)) this.players.push(c); }
       if(this.players.length<2){ banner('not enough players 😿',2500); this.phase='idle'; return; } this.phase='running'; this.onStart(this.players); }, secs*1000); return true; },
   join(cat){ if(this.phase!=='join') return 'nothing to join right now'; if(this.players.includes(cat)) return 'already in'; if(this.players.length>=8) return 'full'; this.players.push(cat); cat.say('🙋'); return 'joined '+this.name; },
@@ -1051,7 +1140,7 @@ race.join=function(cat){ if(this.phase!=='join') return 'no race open'; if(this.
   this.racers.push(cat); cat.say('🏁'); this.lineup(); return 'joined the race'; };
 race.lineup=function(){ const n=this.racers.length; this.racers.forEach((c,i)=>{ c.racing=true; c.noCollide=true; c.walkTo(-XMAX+1.5, this.lane(i,n), 3.5); c.onArrive=()=>{ c.facing=0; c.timer=99; }; }); };
 race.start=function(opts={}){ if(this.phase!=='idle'||PLAY) return; this.opts=opts; this.phase='join'; this.racers=[]; this.finished=[]; this.winner=null;
-  banner('🏁 CAT RACE — type !join'); toast('race: join window open'); for(const c of cats.values()) if(Math.random()<0.5) c.say(pick(['!join','🏁','race?']));
+  banner('🏁 CAT RACE — type !join'); toast('race: join window open'); joinCard('🏁 CAT RACE', opts.joinSecs||20, ()=>this.racers, ()=>this.phase==='join'); for(const c of cats.values()) if(Math.random()<0.5) c.say(pick(['!join','🏁','race?']));
   setTimeout(()=>{ if(this.phase!=='join') return;
     if(this.racers.length<2){ const extra=[...cats.values()].filter(c=>!c.dead&&!this.racers.includes(c)).sort(()=>Math.random()-0.5).slice(0,4-this.racers.length); for(const c of extra){ this.racers.push(c); c.say('🏁'); } this.lineup(); }   // fill the field
     if(this.racers.length<2){ banner('not enough cats 😿',2500); this.phase='idle'; return; }
@@ -1097,13 +1186,6 @@ function claimTreat(c,tr){ if(c.dead||tr.userData.gone) return; c.giveUp(); c.wa
 let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000); last=now; const t=now/1000;
-  // soft collision: push overlapping cats apart
-  const arr=[...cats.values()], R=1.3;
-  if(!PLAY) for(let i=0;i<arr.length;i++) for(let j=i+1;j<arr.length;j++){ const a=arr[i], b=arr[j]; if(a.noCollide||b.noCollide) continue;
-    const dx=b.g.position.x-a.g.position.x, dz=b.g.position.z-a.g.position.z, d=Math.hypot(dx,dz);
-    if(d<R && d>1e-4){ const push=(R-d)/2, nx=dx/d, nz=dz/d;
-      a.g.position.x=clamp(a.g.position.x-nx*push,-XMAX,XMAX); a.g.position.z=clamp(a.g.position.z-nz*push,ZMIN,ZMAX);
-      b.g.position.x=clamp(b.g.position.x+nx*push,-XMAX,XMAX); b.g.position.z=clamp(b.g.position.z+nz*push,ZMIN,ZMAX); } }
   for(const p of props){
     if(p.type==='toy'){ p.x+=p.vx*dt; p.z+=p.vz*dt; const f=Math.pow(0.3,dt); p.vx*=f; p.vz*=f;
       if(p.x<-XMAX||p.x>XMAX){ p.vx*=-0.7; p.x=clamp(p.x,-XMAX,XMAX); } if(p.z<ZMIN||p.z>ZMAX){ p.vz*=-0.7; p.z=clamp(p.z,ZMIN,ZMAX); }
@@ -1111,6 +1193,19 @@ function frame(now){
       for(const c of cats.values()){ const dx=p.x-c.g.position.x, dz=p.z-c.g.position.z, d=Math.hypot(dx,dz); if(d<0.85&&d>1e-3&&c.state==='walk'&&Math.hypot(p.vx,p.vz)<1){ p.vx=dx/d*3; p.vz=dz/d*3; } }
     }
   }
+
+  for(const c of cats.values()) c.update(dt,t);
+  race.update(dt,t);
+
+  // soft collision: smooth push for overlapping cats; sleeping cats can snuggle closer in nap piles
+  const arr=[...cats.values()], R=1.3;
+  if(!PLAY) for(let i=0;i<arr.length;i++) for(let j=i+1;j<arr.length;j++){ const a=arr[i], b=arr[j]; if(a.noCollide||b.noCollide) continue;
+    const dx=b.g.position.x-a.g.position.x, dz=b.g.position.z-a.g.position.z, d=Math.hypot(dx,dz);
+    const effR = (a.state==='sleep'||a.state==='loaf')&&(b.state==='sleep'||b.state==='loaf') ? 0.95 : R;
+    if(d<effR && d>1e-4){ const push=Math.min((effR-d)*0.45, (effR-d)*6*dt), nx=dx/d, nz=dz/d;
+      a.g.position.x=clamp(a.g.position.x-nx*push,-XMAX,XMAX); a.g.position.z=clamp(a.g.position.z-nz*push,ZMIN,ZMAX);
+      b.g.position.x=clamp(b.g.position.x+nx*push,-XMAX,XMAX); b.g.position.z=clamp(b.g.position.z+nz*push,ZMIN,ZMAX); } }
+
   // one pass of all position constraints per cat (props, room decor, no-go zones), iterated so they don't fight each other; stuck cats slide, then give up
   if(!PLAY) for(const c of cats.values()){ if(c.onProp||c.riding||c.mirror||c.anim?.name==='hop'||c.dead) continue; const sx=c.g.position.x, sz=c.g.position.z; let x=sx, z=sz;
     for(let it=0;it<2;it++){
@@ -1124,8 +1219,7 @@ function frame(now){
     else if(!c.anim && c.pushedT>0.6 && !c.afk){ c.pushedT=0; const f=freePoint(c.g.position.x+rnd(-3,3), c.g.position.z+rnd(-2,2)); c.walkTo(f.x,f.z); }   // parked in a squeeze: move
   }
 
-  for(const c of cats.values()) c.update(dt,t);
-  race.update(dt,t);
+  for(const c of cats.values()) c.updateLabels();
   if(laser&&!laser.userData.fixed){ const k=(now-laser.userData.t0)/1000; laser.position.x=Math.sin(k*1.1)*7+Math.sin(k*3.7)*1.5; laser.position.z=(ZMIN+ZMAX)/2+Math.cos(k*1.7)*4; }
   for(const f of fishes){ const conf=f.userData.conf; f.userData.vy-=(conf?3:25)*dt; if(conf) f.userData.vy=Math.max(f.userData.vy,f.userData.rain?-16:-2.5); f.position.y+=f.userData.vy*dt; f.rotation.y+=dt*3; if(conf){ f.rotation.x+=dt*4; f.position.x+=Math.sin(t*3+f.position.z)*dt*1.2; } if(f.position.y<(conf?0.03:0.6)){ scene.remove(f); f.userData.gone=true; } }
   fishes=fishes.filter(f=>!f.userData.gone);
@@ -1140,7 +1234,7 @@ function frame(now){
       else for(const c of cats.values()) if(!c.dead&&!c.onProp&&!c.anim&&Math.hypot(c.g.position.x-tr.position.x,c.g.position.z-tr.position.z)<1.1){ eatTreat(c,tr); break; } } }   // walked right over one
   treats=treats.filter(tr=>!tr.userData.gone);  if(weather.kind && Math.random()<(weather.kind==='rain'?0.9:0.5)){ const rain=weather.kind==='rain'; const f=box(scene,rain?0.05:0.18,rain?0.5:0.18,rain?0.05:0.05,rain?0x8fc7ff:0xffffff,rnd(-XMAX-3,XMAX+3),10+rnd(0,3),rnd(ZMIN-3,ZMAX+3)); f.userData.vy=rain?-14:-1.2; f.userData.conf=true; f.userData.rain=rain; fishes.push(f); }
   if(tug.on) for(const c of cats.values()) if(c.tugSide&&c.pullT&&now-c.pullT<400&&c.state!=='walk'){ const k=(now-c.pullT)/400; c.body.position.x=(c.tugSide==='red'?-1:1)*0.6*Math.sin(k*Math.PI); c.legs[0].rotation.z=c.legs[1].rotation.z=-1.2*Math.sin(k*Math.PI); }
-  for(const p of props) if(p.label){ const v=new THREE.Vector3(p.x,1.6,p.z).project(camera); p.label.style.left=(v.x+1)/2*innerWidth+'px'; p.label.style.top=(1-v.y)/2*innerHeight+'px'; }
+  for(const p of props) if(p.label){ const v=_lv.set(p.x,1.6,p.z).project(camera); p.label.style.left=(v.x+1)/2*innerWidth+'px'; p.label.style.top=(1-v.y)/2*innerHeight+'px'; }
   if(!PLAY && AUTO_REFILL_MIN>0 && now-lastRefill>AUTO_REFILL_MIN*60000){ lastRefill=now; if(props.some(p=>p.amount!=null&&p.amount<3)){ refill(); toast('auto refill'); } }
   for(const p of props) if(p.drop){ p.mesh.position.y=Math.max(0,p.mesh.position.y-dt*16); if(p.mesh.position.y<=0) p.drop=false; }
   renderer.render(scene,camera);

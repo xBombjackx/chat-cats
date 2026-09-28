@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <title>Chat Cats — overlay prototype</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="demo-bg">
@@ -85,15 +88,111 @@
       <label><input type="checkbox" id="s-predictions"> race predictions</label>
       <label><input type="checkbox" id="s-daynight"> day/night by the clock</label>
     </div>
+    <div class="row" style="align-items:center">
+      <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5"></label>
+      <label><input type="checkbox" id="s-webPlay"> viewers can play from the companion page</label>
+    </div>
     <div class="row"><button id="savesettings">Save</button><span class="hint" id="s-note" style="margin:0;align-self:center">…</span></div>
     <div class="hint">Chaos scales fights, stalks, sneak attacks and box ambushes: 0.5 is cozy, 1 is default, 2 is a bar fight.</div>
     <div class="hint">Twitch connect, channel-point rewards, usage and leaderboards: <a href="/admin" target="_blank">/admin</a>.</div>
   </section>
 </div>
+
+<!-- Companion Pad UI for /play -->
+<div id="play-ui">
+  <div id="play-user-badge">
+    <span class="avatar">🐾</span>
+    <span class="label">Playing as</span>
+    <input type="text" id="play-username" maxlength="20" placeholder="your name">
+    <button id="play-btn-restyle">🎨 Style Pet</button>
+    <span id="play-status"></span>
+  </div>
+
+  <div id="play-dock">
+    <button class="dock-btn" data-cmd="!meow">🐾 Meow</button>
+    <button class="dock-btn" data-cmd="!jump">🦘 Jump</button>
+    <button class="dock-btn" data-cmd="!spin">🌀 Spin</button>
+    <button class="dock-btn" data-cmd="!wave">👋 Wave</button>
+    <button class="dock-btn" data-cmd="!loaf">🍞 Loaf</button>
+    <button class="dock-btn" data-cmd="!sleep">💤 Sleep</button>
+    <button class="dock-btn" data-cmd="!zoomies">💨 Zoomies</button>
+    <button class="dock-btn dock-btn-highlight" data-cmd="!join">🏆 Join Race</button>
+    <button class="dock-btn" data-cmd="!afk">🌙 AFK</button>
+  </div>
+
+  <!-- Pet Customizer Modal -->
+  <div id="play-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🎨 Style Your Pet</h3>
+        <button id="modal-close" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="opt-species-wrap">
+        <label class="section-label">Animal Species</label>
+        <div class="pill-group" id="opt-species">
+          <button class="pill-opt on" data-val="cat">🐱 Cat</button>
+          <button class="pill-opt" data-val="dog">🐶 Dog</button>
+          <button class="pill-opt" data-val="raccoon">🦝 Raccoon</button>
+          <button class="pill-opt" data-val="otter">🦦 Otter</button>
+        </div>
+        </div>
+
+        <label class="section-label">Fur Color</label>
+        <div class="swatch-grid" id="opt-body"></div>
+
+        <label class="section-label">Pattern</label>
+        <div class="pill-group" id="opt-pattern">
+          <button class="pill-opt on" data-val="solid">Solid</button>
+          <button class="pill-opt" data-val="tabby">Tabby</button>
+          <button class="pill-opt" data-val="tuxedo">Tuxedo</button>
+          <button class="pill-opt" data-val="calico">Calico</button>
+          <button class="pill-opt" data-val="spotted">Spotted</button>
+          <button class="pill-opt" data-val="patch">Patch</button>
+          <button class="pill-opt" data-val="tortie">Tortie</button>
+        </div>
+
+        <label class="section-label">Eye Color</label>
+        <div class="swatch-grid" id="opt-eyes"></div>
+
+        <label class="section-label">Hat</label>
+        <div class="pill-group" id="opt-hat">
+          <button class="pill-opt on" data-val="none">None</button>
+          <button class="pill-opt" data-val="crown">👑 Crown</button>
+          <button class="pill-opt" data-val="beanie">🧢 Beanie</button>
+          <button class="pill-opt" data-val="party">🥳 Party</button>
+          <button class="pill-opt" data-val="bow">🎀 Bow</button>
+          <button class="pill-opt" data-val="halo">😇 Halo</button>
+        </div>
+
+        <label class="section-label">Accessory</label>
+        <div class="pill-group" id="opt-acc">
+          <button class="pill-opt on" data-val="none">None</button>
+          <button class="pill-opt" data-val="collar">🔴 Collar</button>
+          <button class="pill-opt" data-val="glasses">👓 Glasses</button>
+          <button class="pill-opt" data-val="scarf">🧣 Scarf</button>
+          <button class="pill-opt" data-val="wings">🪽 Wings</button>
+          <button class="pill-opt" data-val="backpack">🎒 Backpack</button>
+          <button class="pill-opt" data-val="bowtie">👔 Bowtie</button>
+        </div>
+
+        <label class="section-label">Size</label>
+        <div class="pill-group" id="opt-size">
+          <button class="pill-opt" data-val="kitten">🐾 Kitten</button>
+          <button class="pill-opt on" data-val="adult">🐈 Adult</button>
+          <button class="pill-opt" data-val="fat">🍞 Chonk</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-spawn-pet" class="primary-btn">✨ Spawn / Update Pet</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>document.querySelectorAll('#stream .tabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#stream .tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('#stream section').forEach(s=>s.hidden=s.dataset.tab!==b.dataset.tab); });</script>
+<script src="sound.js"></script>
 <script src="cats.js"></script>
 <script src="net.js"></script>
 </body>

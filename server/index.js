@@ -27,7 +27,7 @@ let oauthState = null;
 const db = openDb(path.resolve(ROOT, env('DB_PATH', 'chatcats.sqlite')));
 const status = { twitch: false, kick: false, eventsub: false, twitchUser: null, overlays: 0, players: 0 };
 // settings: .env gives defaults, /admin can change them live (stored in sqlite)
-const DEFAULTS = { predictions: +env('PREDICTIONS', 1), autoRefillMin: +env('AUTO_REFILL_MIN', 30), chaos: +env('CHAOS', 1), daynight: +env('DAYNIGHT', 0), cooldownMs: +env('COOLDOWN_MS', 2500), maxCats: +env('MAX_CATS', 30), respawnHours: +env('RESPAWN_HOURS', 6) };
+const DEFAULTS = { predictions: +env('PREDICTIONS', 1), autoRefillMin: +env('AUTO_REFILL_MIN', 30), chaos: +env('CHAOS', 1), daynight: +env('DAYNIGHT', 0), cooldownMs: +env('COOLDOWN_MS', 2500), maxCats: +env('MAX_CATS', 30), respawnHours: +env('RESPAWN_HOURS', 6), webPlay: +env('WEB_PLAY', 1), volume: +env('VOLUME', 35) };
 const cfg = { ...DEFAULTS, ...db.get('settings', {}) };
 const ENVS = ['none', 'bedroom', 'kitchen', 'living', 'garden'];
 cfg.env = ENVS.includes(cfg.env) ? cfg.env : env('ENV', 'none');
@@ -36,12 +36,12 @@ const HOLIDAYS = ['none', 'halloween', 'xmas'];
 cfg.holiday = HOLIDAYS.includes(cfg.holiday) ? cfg.holiday : 'none';
 cfg.species = SPECIES_MODES.includes(cfg.species) ? cfg.species : env('SPECIES', 'cat');
 function setSettings(patch) {
-  for (const k of Object.keys(DEFAULTS)) if (patch[k] != null && Number.isFinite(+patch[k])) cfg[k] = k === 'chaos' ? Math.max(0.25, Math.min(3, +patch[k])) : Math.max(0, Math.round(+patch[k]));
+  for (const k of Object.keys(DEFAULTS)) if (patch[k] != null && Number.isFinite(+patch[k])) cfg[k] = k === 'chaos' ? Math.max(0.25, Math.min(3, +patch[k])) : k === 'volume' ? Math.max(0, Math.min(100, Math.round(+patch[k]))) : Math.max(0, Math.round(+patch[k]));
   if (ENVS.includes(patch.env)) cfg.env = patch.env;
   if (SPECIES_MODES.includes(patch.species)) cfg.species = patch.species;
   if (HOLIDAYS.includes(patch.holiday)) cfg.holiday = patch.holiday;
   db.set('settings', cfg);
-  const config = { type: 'config', maxCats: cfg.maxCats, autoRefillMin: cfg.autoRefillMin, chaos: cfg.chaos, env: cfg.env, species: cfg.species, daynight: cfg.daynight, holiday: cfg.holiday };
+  const config = { type: 'config', maxCats: cfg.maxCats, autoRefillMin: cfg.autoRefillMin, chaos: cfg.chaos, env: cfg.env, species: cfg.species, daynight: cfg.daynight, holiday: cfg.holiday, webPlay: cfg.webPlay, volume: cfg.volume };
   broadcast(config, 'overlay'); broadcast(config, 'play');
   return cfg;
 }
@@ -77,6 +77,8 @@ function initPayload() {
     zones: db.get('zones', []),
     rels: db.rels(),
     maxCats: cfg.maxCats,
+    webPlay: cfg.webPlay,
+    volume: cfg.volume,
   };
 }
 
@@ -277,7 +279,7 @@ const wss = new WebSocketServer({ server });
 let primary = null;   // the overlay whose cat positions get mirrored to the companion page
 function sendWatchers() { broadcast({ type: 'watchers', n: status.players }, 'overlay'); }
 // what each role may send; nothing before a successful hello
-const ALLOWED = { overlay: ['state', 'cat', 'catgone', 'props', 'zones', 'banner', 'race', 'stat', 'rel', 'photo', 'pos'], admin: ['chat', 'event'], play: ['poke'] };
+const ALLOWED = { overlay: ['state', 'cat', 'catgone', 'props', 'zones', 'banner', 'race', 'stat', 'rel', 'photo', 'pos'], admin: ['chat', 'event'], play: ['poke', 'cmd'] };
 const isStr = v => typeof v === 'string' && v.length > 0 && v.length < 200;
 wss.on('connection', ws => {
   const c = { ws, role: null };   // role is set only once hello is accepted
@@ -303,6 +305,26 @@ wss.on('connection', ws => {
         case 'poke': {   // companion click; 1/s per viewer
           const now = Date.now(); if (now - (c.lastPoke || 0) < 1000) break; c.lastPoke = now;
           if (Number.isFinite(+m.x) && Number.isFinite(+m.z)) broadcast({ type: 'poke', x: +m.x, z: +m.z }, 'overlay');
+          break; }
+        case 'cmd': {
+          if (!cfg.webPlay) break;
+          const u = isStr(m.user) ? m.user.replace(/[^\w]/g, '').slice(0, 20) : '';
+          const cmd = isStr(m.cmd) ? m.cmd.trim().slice(0, 120) : '';
+          if (!u || !cmd.startsWith('!')) break;
+          const key = catKey('web', u);
+          const now = Date.now();
+          // one pet per page: switching names is slow, so a single tab can't fill the room with cats
+          if (now - (c.lastCmd || 0) < 1000) break;
+          if (c.padKey && c.padKey !== key && now - c.padKeyAt < 60e3) { ws.send(JSON.stringify({ type: 'cooldown', ms: 60e3 - (now - c.padKeyAt) })); break; }
+          if (c.padKey !== key) { c.padKey = key; c.padKeyAt = now; }
+          c.lastCmd = now;
+          const left = cfg.cooldownMs - (now - (lastCmd.get(key) || 0));
+          if (left > 0) {
+            ws.send(JSON.stringify({ type: 'cooldown', ms: left }));
+            broadcast({ type: 'cooldown', key }, 'overlay');
+            break;
+          }
+          onChat({ platform: 'web', user: u, msg: cmd });
           break; }
         case 'cat': if (isStr(m.key) && m.look && typeof m.look === 'object') db.saveCat(m.key, isStr(m.name) ? m.name : m.key, m.look); break;
         case 'catgone': if (isStr(m.key)) db.deleteCat(m.key); break;

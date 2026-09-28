@@ -27,6 +27,10 @@ Node 22.13+ (uses the built-in `node:sqlite`). No token needed: Twitch chat is r
 
 Browser source → `http://localhost:8080/?ui=0&bg=0` (1920×1080). Transparent background. Add `&depth=0` to keep cats in a shallow strip at the bottom, `&tags=0` to hide name tags, `&zoom=1.2` to pull the camera back (or `0.8` to push in). The camera fits the whole stage at any window shape; 16:9 is the reference framing.
 
+/admin has a *Set up your stream* card with the exact URL (key included) and a bot-command line for chat.
+
+**Sound.** Meows, barks, hops, pops, a win fanfare and the doorbell are synthesized in the browser (no audio files). Volume is a setting (default 35, 0 = off) in /admin or the overlay's Settings tab; `&volume=N` on the URL overrides it. Tick *Control audio via OBS* on the browser source to give it its own mixer track. A normal browser tab stays silent until you click it once.
+
 ### Rooms
 
 Pick a room on the streamer panel or the admin settings: bedroom, kitchen, living room, garden, or none (transparent, the default). It's saved for every overlay. `?env=kitchen` in the URL pins one page to a room. Rooms bring furniture cats use: the bed and couch fit two, cats jump on the kitchen counters, and the garden tree is climbable. Your own props (bowls, boxes…) sit on top of whichever room is active.
@@ -59,6 +63,8 @@ Simulate any of these without Twitch from the admin page, or `GET /api/test?kind
 ## Exposing it (companion page)
 
 `/play` is only useful if viewers can reach the server: run a tunnel (`cloudflared tunnel --url http://localhost:8080`, ngrok, …) and hand out `https://<tunnel>/play`. Before you do, set `ADMIN_KEY` in `.env`. With it set, `/admin`, `/api/*`, `/auth` and the overlay's socket need `?key=<ADMIN_KEY>` (the OBS browser source URL too, and Stream Deck URLs); the companion page stays public. Overlay files themselves are always public — they contain nothing secret.
+
+On the companion page viewers can also style a pet and drive it from a button dock (meow, jump, zoomies, !join…) without typing in chat. Those pets are keyed `web:<name>`, share the normal command cooldown, and one page can only switch names once a minute. Turn it off with *viewers can play from the companion page* in settings (or `WEB_PLAY=0`); the page then goes back to watch-and-boop.
 
 ## More minigames
 
@@ -135,7 +141,8 @@ Cats have secret likes and dislikes (a stable hash per pair, nothing to configur
 - `overlay/` — the OBS browser source. Single page, three.js from CDN, no build step.
   - `cats.js` — scene, `Cat` class, command parser, props, events, render loop
   - `net.js` — websocket client; receives `chat` / `event` / `twitch` / `init` / `cooldown` / `config` / `poke` / `vibe` / `energy` / `banner`, sends `cat` / `catgone` / `props` / `zones` / `state` / `stat` / `rel` / `pos` / `photo` / `race`
-  - `?mode=play` — companion mode: no AI, mirrors `state` from the primary overlay at 8 Hz, clicks go back as `poke`
+  - `?mode=play` — companion mode: no AI, mirrors `state` from the primary overlay at 8 Hz, clicks go back as `poke`, pad buttons as `cmd {user, cmd}` (server turns them into `web:` chat)
+  - `sound.js` — `SFX(kind, cat)`: Web Audio synth for every sound
   - `style.css` — panels, name tags, speech bubbles
 - `server/` — Node, no framework
   - `index.js` — http (static overlay, `/admin`, `/api/*`) + websocket hub, cooldowns

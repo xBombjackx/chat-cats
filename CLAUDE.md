@@ -31,6 +31,10 @@ Stream overlay: voxel cats controlled by Twitch/Kick chat. Owner streams on Twit
 - Twitch EventSub events arrive at `handleTwitch(m)` in cats.js as `{kind, user, id, ...}`; redeems are resolved server-side (`onTwitchEvent`) into chat commands or events. Test without Twitch via `/api/test?kind=...` or the mock in the session scratchpad pattern: point `TWITCH_ID_URL` / `TWITCH_API_URL` / `TWITCH_EVENTSUB_URL` at a fake.
 - `PLAY` (companion page, `?mode=play`): cats have `mirror=true`, `update()` skips AI and follows `cat.net`. Anything that moves cats or spawns from chat must be gated on `!PLAY`; visual-only events (fish, laser dot) are fine.
 - Server settings live in `cfg` (sqlite-backed, `/api/settings`), not constants. `MAX_CATS` on the overlay is pushed via a `config` message.
+- Sound: `SFX(kind, cat)` from `sound.js` (synth only, rate-limited, silent on `PLAY`). `voice()` already plays the matching sound, so new voice lines get audio for free. New kinds = one entry in `SOUNDS` + `GAP`.
+- Join windows (race, `game.open`) show `joinCard(title, secs, players(), stillOpen())`; new join-style games should call it too.
+- Companion pad: `cmd` from a `play` socket becomes `onChat({platform:'web'})` on the server; gated by `cfg.webPlay`, one name per page per minute. Mirrored `state` carries the full look (incl. acc/spots).
+- Meshes share materials and geometries (`mat()`, `boxGeo()`, decal caches). Never mutate a mesh's `.material` or `.geometry` in place — assign a new one.
 - Style: casual code, terse comments, no over-engineering. Owner prefers blunt feedback.
 
 ## Next

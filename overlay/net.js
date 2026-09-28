@@ -15,7 +15,8 @@
         if(m.type==='state') applyState(m);
         else if(m.type==='event' && ['fish','laser','confetti'].includes(m.name)) events[m.name](m);
         else if(m.type==='banner') banner(m.text,m.ms);
-        else if(m.type==='config'){ if(m.env&&!envLocked) setEnv(m.env); }
+        else if(m.type==='config'){ if(m.env&&!envLocked) setEnv(m.env); if(m.species) SPECIES_MODE=m.species; if(m.webPlay!=null) document.body.classList.toggle('nopad',!+m.webPlay); }
+        else if(m.type==='cooldown' && m.ms && window.onPadCooldown) window.onPadCooldown(m.ms);
         else if(m.type==='full'){ const h=document.getElementById('playhint'); if(h) h.textContent='room is full, try again later'; }
       }
       else if(m.type==='chat') handleChat(m.user, m.msg, m.key, m.away||0, m.lvl||0);
@@ -24,7 +25,7 @@
       else if(m.type==='vibe') vibe(m.kind);
       else if(m.type==='energy') setEnergy(m.perMin);
       else if(m.type==='cooldown'){ const c=cats.get(m.key); if(c) c.say('⏳'); }
-      else if(m.type==='config'){ if(m.maxCats) MAX_CATS=m.maxCats; if(m.env&&!envLocked) setEnv(m.env); if(m.species) SPECIES_MODE=m.species; if(m.daynight!=null&&q.get('daynight')==null){ DAYNIGHT=!!m.daynight; applyTimeOfDay(); } if(m.holiday!=null&&!q.get('holiday')) setHoliday(m.holiday); if(m.autoRefillMin!=null) AUTO_REFILL_MIN=+m.autoRefillMin; if(m.chaos!=null) CHAOS=+m.chaos; }
+      else if(m.type==='config'){ if(m.maxCats) MAX_CATS=m.maxCats; if(m.env&&!envLocked) setEnv(m.env); if(m.species) SPECIES_MODE=m.species; if(m.daynight!=null&&q.get('daynight')==null){ DAYNIGHT=!!m.daynight; applyTimeOfDay(); } if(m.holiday!=null&&!q.get('holiday')) setHoliday(m.holiday); if(m.autoRefillMin!=null) AUTO_REFILL_MIN=+m.autoRefillMin; if(m.chaos!=null) CHAOS=+m.chaos; if(m.volume!=null) SFX.volume(m.volume); }
       else if(m.type==='watchers') watchers=m.n;
       else if(m.type==='poke') handlePoke(m.x,m.z);
     };
