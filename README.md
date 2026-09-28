@@ -10,6 +10,8 @@ Open `overlay/demo.html` (or deploy the repo to GitHub Pages and share the root 
 
 ## Run
 
+Windows: double-click `start.bat` (see the pilot checklist below). By hand:
+
 ```
 npm install
 cp .env.example .env   # set TWITCH_CHANNEL and/or KICK_CHANNEL
@@ -64,7 +66,17 @@ Simulate any of these without Twitch from the admin page, or `GET /api/test?kind
 
 `/play` is only useful if viewers can reach the server: run a tunnel (`cloudflared tunnel --url http://localhost:8080`, ngrok, …) and hand out `https://<tunnel>/play`. Before you do, set `ADMIN_KEY` in `.env`. With it set, `/admin`, `/api/*`, `/auth` and the overlay's socket need `?key=<ADMIN_KEY>` (the OBS browser source URL too, and Stream Deck URLs); the companion page stays public. Overlay files themselves are always public — they contain nothing secret.
 
-On the companion page viewers can also style a pet and drive it from a button dock (meow, jump, zoomies, !join…) without typing in chat. Those pets are keyed `web:<name>`, share the normal command cooldown, and one page can only switch names once a minute. Turn it off with *viewers can play from the companion page* in settings (or `WEB_PLAY=0`); the page then goes back to watch-and-boop.
+**Easiest:** install cloudflared (`winget install Cloudflare.cloudflared`), set `TUNNEL=1` in `.env`, restart. The server starts a free quick tunnel, shows the public `/play` link on /admin, and (if `ADMIN_KEY` is empty) generates an admin key and prints the keyed admin/overlay URLs in its window. Quick-tunnel addresses change on every restart; for a fixed one run your own tunnel and set `PUBLIC_URL`. When a public URL is known, `!play` in chat shows it on stream for 10 s.
+
+On the companion page viewers can also style a pet and drive it from a button dock (meow, jump, zoomies, !join…) without typing in chat. Chatters tap *I'm in chat*, get a code, type `!link 1234` in chat, and from then on the page drives their real chat cat (same cooldown as chat; the browser stays linked). Lurkers can play as a guest pet keyed `web:<name>` (a chatter's name is refused, one page can switch names once a minute). *Viewers on the companion page* in settings (`WEB_PLAY`): 2 anyone, 1 only linked chatters, 0 watch-and-boop. On phones the page shows half the stage, follows your pet, and pans by dragging.
+
+## Pilot checklist
+
+1. Double-click `start.bat` (Windows). First run installs, makes `.env` and opens it: set `TWITCH_CHANNEL`. Run it again; /admin opens.
+2. /admin → *Set up your stream*: copy the OBS URL into a Browser source (canvas size, tick *Control audio via OBS*).
+3. Open the overlay in a browser, press H, *Props → Draw zone* over the webcam/alerts.
+4. Optional: `TUNNEL=1` for the companion page, add the bot command from /admin.
+5. Say `!cat` in chat. If the cat shows up, you're live.
 
 ## More minigames
 

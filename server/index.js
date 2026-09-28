@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { WebSocketServer } from 'ws';
 import { openDb } from './db.js';
 import { connectTwitch } from './twitch.js';
@@ -21,13 +22,16 @@ const env = (k, d) => process.env[k] ?? d;
 const PORT = +env('PORT', 8080);
 const EVENTS = ['wrestlemania', 'catnip', 'fish', 'laser', 'nap', 'race', 'feeding', 'treat', 'boxes', 'vacuum', 'doorbell', 'cucumber', 'confetti', 'birthday', 'weather', 'beds', 'rlgl', 'photo', 'catniproulette', 'boxroulette', 'holiday', 'tug', 'refill', 'clearprops', 'clearcats'];
 const MAX_PLAYERS = +env('MAX_PLAYERS', 50);   // companion page viewers
-const KEY = env('ADMIN_KEY', '');   // set this if the server is reachable from the internet (companion page via a tunnel): gates /admin, /api, /auth and the overlay socket
 let oauthState = null;
 
 const db = openDb(path.resolve(ROOT, env('DB_PATH', 'chatcats.sqlite')));
-const status = { twitch: false, kick: false, eventsub: false, twitchUser: null, overlays: 0, players: 0 };
+const TUNNEL = env('TUNNEL', '0') === '1';
+// ADMIN_KEY gates /admin, /api, /auth and the overlay socket once the server is reachable from the internet.
+// With TUNNEL=1 and no key set, one is made up and kept in the db so nobody on the internet can drive your overlay.
+const KEY = env('ADMIN_KEY', '') || (TUNNEL ? db.get('adminKey', null) || (() => { const k = crypto.randomBytes(9).toString('base64url'); db.set('adminKey', k); return k; })() : '');
+const status = { twitch: false, kick: false, eventsub: false, twitchUser: null, overlays: 0, players: 0, publicUrl: env('PUBLIC_URL', '').replace(/\/+$/, '') || null };
 // settings: .env gives defaults, /admin can change them live (stored in sqlite)
-const DEFAULTS = { predictions: +env('PREDICTIONS', 1), autoRefillMin: +env('AUTO_REFILL_MIN', 30), chaos: +env('CHAOS', 1), daynight: +env('DAYNIGHT', 0), cooldownMs: +env('COOLDOWN_MS', 2500), maxCats: +env('MAX_CATS', 30), respawnHours: +env('RESPAWN_HOURS', 6), webPlay: +env('WEB_PLAY', 1), volume: +env('VOLUME', 35) };
+const DEFAULTS = { predictions: +env('PREDICTIONS', 1), autoRefillMin: +env('AUTO_REFILL_MIN', 30), chaos: +env('CHAOS', 1), daynight: +env('DAYNIGHT', 0), cooldownMs: +env('COOLDOWN_MS', 2500), maxCats: +env('MAX_CATS', 30), respawnHours: +env('RESPAWN_HOURS', 6), webPlay: +env('WEB_PLAY', 2), volume: +env('VOLUME', 35) };
 const cfg = { ...DEFAULTS, ...db.get('settings', {}) };
 const ENVS = ['none', 'bedroom', 'kitchen', 'living', 'garden'];
 cfg.env = ENVS.includes(cfg.env) ? cfg.env : env('ENV', 'none');
@@ -40,6 +44,7 @@ function setSettings(patch) {
   if (ENVS.includes(patch.env)) cfg.env = patch.env;
   if (SPECIES_MODES.includes(patch.species)) cfg.species = patch.species;
   if (HOLIDAYS.includes(patch.holiday)) cfg.holiday = patch.holiday;
+  cfg.webPlay = Math.min(2, cfg.webPlay);   // 0 off · 1 linked chatters only · 2 anyone
   db.set('settings', cfg);
   const config = { type: 'config', maxCats: cfg.maxCats, autoRefillMin: cfg.autoRefillMin, chaos: cfg.chaos, env: cfg.env, species: cfg.species, daynight: cfg.daynight, holiday: cfg.holiday, webPlay: cfg.webPlay, volume: cfg.volume };
   broadcast(config, 'overlay'); broadcast(config, 'play');
@@ -102,6 +107,9 @@ function onChat({ platform, user, id, msg, free }) {   // free = skip and don't 
   if (!msg.startsWith('!')) { onPlain(msg); return; }
   const key = catKey(platform, user, id);
   const now = Date.now();
+  const lm = msg.match(/^!link\s+(\d{4})\b/i);
+  if (lm && platform !== 'web') { linkPad(lm[1], { platform, user, id, key }); return; }
+  if (/^!(play|pad|companion)\b/i.test(msg) && status.publicUrl && now - lastPlayBanner > 30e3) { lastPlayBanner = now; broadcast({ type: 'playlink', url: status.publicUrl.replace(/^https?:\/\//, '') + '/play' }, 'overlay'); }
   if (!free && platform !== 'admin') {
     if (now - (lastCmd.get(key) || 0) < cfg.cooldownMs) {
       broadcast({ type: 'cooldown', key }, 'overlay');   // the cat shows a little hourglass
@@ -118,6 +126,27 @@ function onChat({ platform, user, id, msg, free }) {   // free = skip and don't 
   broadcast({ type: 'chat', platform, user, key, msg, away, lvl: levelOf(key) }, 'overlay');
   broadcast({ type: 'log', platform, user, msg }, 'admin');
 }
+// ---------- companion pad <-> chat account linking ----------
+// the pad asks for a code, the viewer types "!link 1234" in chat, and from then on that page drives their real chat cat.
+// A token in the page's localStorage keeps the link across visits.
+let lastPlayBanner = 0;
+const pendingLinks = new Map();   // code -> {c, exp}
+function linkCode(c) {
+  for (const [k, v] of pendingLinks) if (v.exp < Date.now() || v.c === c) pendingLinks.delete(k);
+  let code; do code = String(1000 + crypto.randomInt(9000)); while (pendingLinks.has(code));
+  pendingLinks.set(code, { c, exp: Date.now() + 5 * 60e3 }); return code;
+}
+function linkPad(code, who) {
+  const p = pendingLinks.get(code); pendingLinks.delete(code);
+  if (!p || p.exp < Date.now() || p.c.ws.readyState !== 1) return;
+  const token = crypto.randomBytes(18).toString('base64url'), links = db.get('links', {});
+  links[token] = { platform: who.platform, user: who.user, id: who.id, key: who.key, t: Date.now() };
+  const toks = Object.keys(links); if (toks.length > 5000) for (const t of toks.sort((a, b) => links[a].t - links[b].t).slice(0, toks.length - 5000)) delete links[t];
+  db.set('links', links);
+  setLink(p.c, links[token], token);
+  broadcast({ type: 'log', platform: who.platform, user: who.user, msg: 'linked the companion pad' }, 'admin');
+}
+function setLink(c, l, token) { c.link = l; c.ws.send(JSON.stringify({ type: 'linked', token, key: l.key, name: l.user, platform: l.platform })); }
 function fireEvent(name, by = 'admin', args = {}) {
   if (!EVENTS.includes(name)) return false;
   if (name === 'clearcats') db.clearCats();   // stage and memory
@@ -218,7 +247,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   const authed = !KEY || url.searchParams.get('key') === KEY || req.headers['x-key'] === KEY;
-  if (!authed && (p.startsWith('/api/') || p === '/admin' || p === '/admin/' || p === '/auth')) { res.writeHead(401, { 'content-type': 'text/plain' }); return res.end('add ?key=<ADMIN_KEY> to the URL'); }
+  if (!authed && (p.startsWith('/api/') || p === '/admin' || p === '/admin/' || p === '/auth')) { res.writeHead(401, { 'content-type': 'text/plain' }); return res.end('add ?key=<ADMIN_KEY> to the URL (the full admin link is printed in the server window)'); }
   // API — GET is allowed too so Stream Deck's "Website" action can fire events
   if (p.startsWith('/api/')) {
     if (p === '/api/status') return json(res, 200, status);
@@ -279,7 +308,7 @@ const wss = new WebSocketServer({ server });
 let primary = null;   // the overlay whose cat positions get mirrored to the companion page
 function sendWatchers() { broadcast({ type: 'watchers', n: status.players }, 'overlay'); }
 // what each role may send; nothing before a successful hello
-const ALLOWED = { overlay: ['state', 'cat', 'catgone', 'props', 'zones', 'banner', 'race', 'stat', 'rel', 'photo', 'pos'], admin: ['chat', 'event'], play: ['poke', 'cmd'] };
+const ALLOWED = { overlay: ['state', 'cat', 'catgone', 'props', 'zones', 'banner', 'race', 'stat', 'rel', 'photo', 'pos'], admin: ['chat', 'event'], play: ['poke', 'cmd', 'link', 'unlink'] };
 const isStr = v => typeof v === 'string' && v.length > 0 && v.length < 200;
 wss.on('connection', ws => {
   const c = { ws, role: null };   // role is set only once hello is accepted
@@ -295,7 +324,8 @@ wss.on('connection', ws => {
         if (role === 'play' && status.players >= MAX_PLAYERS) { ws.send(JSON.stringify({ type: 'full' })); ws.close(); return; }
         c.role = role;
         if (role === 'overlay') { status.overlays++; primary ??= c; ws.send(JSON.stringify(initPayload())); sendStatus(); sendWatchers(); }
-        else if (role === 'play') { status.players++; ws.send(JSON.stringify(initPayload())); sendStatus(); sendWatchers(); }
+        else if (role === 'play') { status.players++; ws.send(JSON.stringify(initPayload())); sendStatus(); sendWatchers();
+          const l = isStr(m.token) && db.get('links', {})[m.token]; if (l) setLink(c, l, m.token); }
         else ws.send(JSON.stringify({ type: 'status', ...status }));
         return;
       }
@@ -306,13 +336,25 @@ wss.on('connection', ws => {
           const now = Date.now(); if (now - (c.lastPoke || 0) < 1000) break; c.lastPoke = now;
           if (Number.isFinite(+m.x) && Number.isFinite(+m.z)) broadcast({ type: 'poke', x: +m.x, z: +m.z }, 'overlay');
           break; }
+        case 'link': if (cfg.webPlay) ws.send(JSON.stringify({ type: 'linkcode', code: linkCode(c) })); break;
+        case 'unlink': if (c.link) { const links = db.get('links', {}); if (isStr(m.token) && links[m.token]) { delete links[m.token]; db.set('links', links); } c.link = null; } break;
         case 'cmd': {
           if (!cfg.webPlay) break;
-          const u = isStr(m.user) ? m.user.replace(/[^\w]/g, '').slice(0, 20) : '';
           const cmd = isStr(m.cmd) ? m.cmd.trim().slice(0, 120) : '';
-          if (!u || !cmd.startsWith('!')) break;
-          const key = catKey('web', u);
+          if (!cmd.startsWith('!') || /^!link\b/i.test(cmd)) break;
           const now = Date.now();
+          if (c.link) {   // linked: acts as the chatter, same cooldown as chat
+            if (now - (c.lastCmd || 0) < 1000) break; c.lastCmd = now;
+            const left = cfg.cooldownMs - (now - (lastCmd.get(c.link.key) || 0));
+            if (left > 0) { ws.send(JSON.stringify({ type: 'cooldown', ms: left })); break; }
+            onChat({ platform: c.link.platform, user: c.link.user, id: c.link.id, msg: cmd });
+            break;
+          }
+          if (cfg.webPlay < 2) { ws.send(JSON.stringify({ type: 'padmsg', text: 'link your chat account to play' })); break; }
+          const u = isStr(m.user) ? m.user.replace(/[^\w]/g, '').slice(0, 20) : '';
+          if (!u) break;
+          const key = catKey('web', u);
+          if (db.chatterNamed(u)) { ws.send(JSON.stringify({ type: 'padmsg', text: `"${u}" is a chatter's name, pick another or link your account` })); break; }
           // one pet per page: switching names is slow, so a single tab can't fill the room with cats
           if (now - (c.lastCmd || 0) < 1000) break;
           if (c.padKey && c.padKey !== key && now - c.padKeyAt < 60e3) { ws.send(JSON.stringify({ type: 'cooldown', ms: 60e3 - (now - c.padKeyAt) })); break; }
@@ -356,6 +398,21 @@ if (kickCh) connectKick(kickCh, env('KICK_CHATROOM_ID'), onChat, ok => { status.
 if (!twitchCh && !kickCh) console.log('no TWITCH_CHANNEL / KICK_CHANNEL in .env — running with admin/simulated chat only');
 
 setInterval(() => { if (status.overlays > 0) db.usage(today(), 'minutes'); }, 60000);   // overlay-online minutes per day
+
+// ---------- TUNNEL=1: a free cloudflared quick tunnel so viewers can reach /play (install: winget install Cloudflare.cloudflared) ----------
+function startTunnel(tries = 0) {
+  let p; try { p = spawn(env('CLOUDFLARED', 'cloudflared'), ['tunnel', '--no-autoupdate', '--url', `http://localhost:${PORT}`], { stdio: ['ignore', 'pipe', 'pipe'] }); }
+  catch (e) { console.error('[tunnel] could not start cloudflared:', e.message); return; }
+  const scan = b => { const u = String(b).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/); if (u && u[0] !== status.publicUrl) { status.publicUrl = u[0]; console.log(`[tunnel] companion page: ${u[0]}/play`); sendStatus(); } };
+  p.stdout.on('data', scan); p.stderr.on('data', scan);
+  p.on('error', e => console.error(e.code === 'ENOENT' ? '[tunnel] cloudflared not found. Install it (winget install Cloudflare.cloudflared) or set PUBLIC_URL to your own tunnel' : '[tunnel] ' + e.message));
+  p.on('exit', code => { if (code == null) return; status.publicUrl = null; sendStatus(); if (tries < 5) { console.log('[tunnel] exited, restarting'); setTimeout(() => startTunnel(tries + 1), 5000 * (tries + 1)); } });
+  process.on('exit', () => p.kill());
+}
+if (TUNNEL) startTunnel();
 server.listen(PORT, () => {
-  console.log(`chat-cats  overlay: http://localhost:${PORT}/?ui=0&bg=0   admin: http://localhost:${PORT}/admin`);
+  const kq = KEY ? `key=${encodeURIComponent(KEY)}` : '';
+  const admin = `http://localhost:${PORT}/admin${kq ? '?' + kq : ''}`;
+  console.log(`chat-cats  overlay: http://localhost:${PORT}/?ui=0&bg=0${kq ? '&' + kq : ''}   admin: ${admin}`);
+  if (env('OPEN_ADMIN') === '1') { try { spawn(process.platform === 'win32' ? 'cmd' : process.platform === 'darwin' ? 'open' : 'xdg-open', process.platform === 'win32' ? ['/c', 'start', '', admin] : [admin], { stdio: 'ignore', detached: true }).unref(); } catch { /* no browser, fine */ } }
 });

@@ -4,17 +4,21 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
 let CAM0={x:0,y:10.5,z:31}, LOOK={x:0,y:0.4,z:-2.5};   // 16:9 framing; fitCamera() pulls back on narrower windows so the stage always fits
 const ZOOM=Math.max(0.5,Math.min(2.5,+(new URLSearchParams(location.search).get('zoom'))||1));
 function fitCamera(){ const aspect=innerWidth/innerHeight, half=Math.tan(camera.fov/2*Math.PI/180)*aspect, d0=Math.hypot(CAM0.x-LOOK.x,CAM0.y-LOOK.y,CAM0.z-LOOK.z);
-  const k=Math.max(1,(XMAX+2.5)/half/(d0-6))*ZOOM;   // width needed at the near edge of the stage
-  camera.position.set(LOOK.x+(CAM0.x-LOOK.x)*k, LOOK.y+(CAM0.y-LOOK.y)*k, LOOK.z+(CAM0.z-LOOK.z)*k); camera.lookAt(LOOK.x,LOOK.y,LOOK.z); }
+  let k=Math.max(1,(XMAX+2.5)/half/(d0-6))*ZOOM;   // width needed at the near edge of the stage
+  if(PLAY_PAN) k=Math.min(k, Math.max(1, 6.5/half/(d0-6)));   // phones on the companion page: show ~half the stage and pan instead of shrinking cats to specks
+  camera.position.set(LOOK.x+camPan+(CAM0.x-LOOK.x)*k, LOOK.y+(CAM0.y-LOOK.y)*k, LOOK.z+(CAM0.z-LOOK.z)*k); camera.lookAt(LOOK.x+camPan,LOOK.y,LOOK.z);
+  camK=k; }
+let camPan=0, camK=1, PLAY_PAN=false;   // horizontal camera offset, only used on narrow companion screens
 const hemi = new THREE.HemisphereLight(0xfff4e0, 0x6b5a7a, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(5, 10, 6); scene.add(sun);
 const XMAX = 11; let ZMIN = -7, ZMAX = 3;   // depth: ZMIN is far, ZMAX is near the viewer
 const PLAY = new URLSearchParams(location.search).get('mode')==='play';   // companion page: mirrors the overlay, no AI of its own
-function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); fitCamera(); }
+let PAD_MODE = 2;   // server webPlay: 0 companion is watch-only · 1 linked chatters can play · 2 anyone
+function resize(){ PLAY_PAN=PLAY && innerWidth/innerHeight<1.2; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); fitCamera(); }
 addEventListener('resize', resize); resize();
 
 // ---------- helpers ----------
@@ -496,7 +500,7 @@ function handleChat(user, msg, key, away, lvl){
   else if(cmd==='tackle'||cmd==='fight'){ const who=(parts[0]||'').replace(/^@/,''); const o=findCat(who); if(!o||o===cat) note='who? try !tackle @name'; else if(busy) note='busy'; else { nudgeRel(cat,o,-0.08); wrestle(cat,o,false); } }
   else if(cmd==='pull'){ if(tug.on&&tug.side.has(key)){ tug.force[tug.side.get(key)]+=1; cat.pullT=performance.now(); note='pull!'; } else note='no tug of war on'; }
   else if(cmd==='pick'){ const n=+parts[0]; if(!roulette.on) note='no roulette running'; else if(!(n>=1&&n<=5)) note='pick 1-5'; else { roulette.picks[key]=n; cat.say('📦 '+n); note='picked '+n; } }
-  else if(cmd==='help'||cmd==='commands'){ cat.say(pick(['!meow !jump !zoomies !sleep','!pet @name · !sneak · !stalk','!cat color pattern hat size','!name !afk !follow @name','!join for games · !lick · !roll'])); note='help'; }
+  else if(cmd==='help'||cmd==='commands'){ cat.say(pick(['!meow !jump !zoomies !sleep','!pet @name · !sneak · !stalk','!cat color pattern hat size','!name !afk !follow @name','!join for games · !lick · !roll','!play → play from your phone'])); note='help'; }
   else if(cmd==='level'){ cat.say(`level ${lvl||0} ${lvl>=10?'🌟':lvl>=5?'⭐':'✨'}`); note='level '+(lvl||0); }
   else if(cmd==='photo'){ note=takePhoto(user); }
   else if(cmd==='hiss'){ cat.play('arch',1.3); cat.say(voice(cat,'hiss')); }
@@ -892,9 +896,9 @@ if(q.get('holiday')) setHoliday(q.get('holiday'));
 document.querySelectorAll('[data-holiday]').forEach(b=>b.onclick=()=>{ setHoliday(b.dataset.holiday); fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':q.get('key')||''},body:JSON.stringify({holiday:b.dataset.holiday})}).catch(()=>{}); });
 // full settings on the overlay panel (needs the server; the demo just applies the cat cap locally)
 (function(){ const F=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos','volume'], key=q.get('key')||''; const el=id=>document.getElementById(id);
-  const show=s=>{ for(const k of F) el('s-'+k).value=s[k]; el('s-predictions').checked=!!s.predictions; el('s-daynight').checked=!!s.daynight; el('s-webPlay').checked=!!s.webPlay; el('s-note').textContent='saved on the server'; };
+  const show=s=>{ for(const k of F) el('s-'+k).value=s[k]; el('s-predictions').checked=!!s.predictions; el('s-daynight').checked=!!s.daynight; el('s-webPlay').value=String(s.webPlay??2); el('s-note').textContent='saved on the server'; };
   fetch('/api/settings',{headers:{'x-key':key}}).then(r=>r.ok?r.json():Promise.reject()).then(show).catch(()=>{ el('s-note').textContent='no server here — only the cat cap applies, locally'; });
-  el('savesettings').onclick=async()=>{ const body={predictions:el('s-predictions').checked?1:0, daynight:el('s-daynight').checked?1:0, webPlay:el('s-webPlay').checked?1:0}; for(const k of F){ const v=el('s-'+k).value.trim(); if(v!==''&&Number.isFinite(+v)) body[k]=+v; }   // blank = keep
+  el('savesettings').onclick=async()=>{ const body={predictions:el('s-predictions').checked?1:0, daynight:el('s-daynight').checked?1:0, webPlay:+el('s-webPlay').value}; for(const k of F){ const v=el('s-'+k).value.trim(); if(v!==''&&Number.isFinite(+v)) body[k]=+v; }   // blank = keep
     if(body.maxCats>0) MAX_CATS=body.maxCats; DAYNIGHT=!!body.daynight; applyTimeOfDay(); if(body.autoRefillMin>=0) AUTO_REFILL_MIN=body.autoRefillMin; if(body.chaos>0) CHAOS=body.chaos; if(body.volume!=null) SFX.volume(body.volume);
     try{ const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':key},body:JSON.stringify(body)}); if(r.ok){ show(await r.json()); toast('settings saved'); } else throw 0; }catch{ el('s-note').textContent='applied locally (no server)'; } }; })();
 document.querySelectorAll('[data-species]').forEach(b=>b.onclick=()=>{ SPECIES_MODE=b.dataset.species; toast('animals: '+b.dataset.species); fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json','x-key':q.get('key')||''},body:JSON.stringify({species:b.dataset.species})}).catch(()=>{}); });
@@ -933,20 +937,43 @@ if(PLAY){
   document.body.classList.add('hidden','play');
   const cen=document.createElement('div'); cen.id='census'; document.body.appendChild(cen);
   const hint=document.createElement('div'); hint.id='playhint'; hint.textContent='connecting…'; document.body.appendChild(hint);
-  canvas.addEventListener('pointerdown',e=>{
-    if(e.target.closest('#play-ui')) return;
+  let drag=null, panHold=0;
+  window.playFollow=null;   // set by the pad: the viewer's own cat, which a narrow screen keeps in view
+  canvas.addEventListener('pointerdown',e=>{ drag={x:e.clientX, pan:camPan, moved:false}; });
+  addEventListener('pointermove',e=>{ if(!drag||!PLAY_PAN) return; const dx=e.clientX-drag.x; if(Math.abs(dx)>8) drag.moved=true;
+    if(drag.moved){ const perPx=2*Math.tan(camera.fov/2*Math.PI/180)*camera.aspect*camera.position.distanceTo(new THREE.Vector3(LOOK.x+camPan,LOOK.y,LOOK.z))/innerWidth; camPan=drag.pan-dx*perPx*0.8; panHold=performance.now()+6000; } });
+  addEventListener('pointerup',e=>{ const d=drag; drag=null; if(d&&!d.moved&&e.target===canvas) tapPoke(e); });
+  window.playCam=dt=>{ if(!PLAY_PAN){ if(camPan){ camPan=0; fitCamera(); } return; }
+    const lim=Math.max(0, XMAX+1-6.5*0.8);
+    if(performance.now()>panHold && playFollow && !playFollow.dead) camPan+=(playFollow.g.position.x-camPan)*Math.min(1,dt*1.5);
+    camPan=clamp(camPan,-lim,lim); fitCamera(); };
+  function tapPoke(e){
     ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),camera);
     if(!ray.ray.intersectPlane(floor,hit)) return; net.send({type:'poke', x:hit.x, z:hit.z});
     const r=document.createElement('div'); r.className='ripple'; r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; labels.appendChild(r); setTimeout(()=>r.remove(),600);
-  });
+  }
 
   // ---------- companion pad: viewers drive their own pet without typing in chat ----------
   const store={ get:k=>{ try{ return localStorage.getItem(k); }catch{ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch{} } };
   const $=id=>document.getElementById(id);
   let myName=store.get('chatcats_user')||''; if(!myName){ myName='visitor_'+Math.floor(100+Math.random()*900); store.set('chatcats_user',myName); }
-  const myKey=()=>'web:'+myName.toLowerCase(), mine=()=>cats.get(myKey());
-  const nameInput=$('play-username'), modal=$('play-modal'), status=$('play-status');
+  let link=null;   // {key, name, platform} once the viewer typed !link <code> in chat: the pad then drives their real chat cat
+  const myKey=()=>link?link.key:'web:'+myName.toLowerCase(), mine=()=>cats.get(myKey());
+  const nameInput=$('play-username'), modal=$('play-modal'), status=$('play-status'), linkModal=$('link-modal');
+  const guestsOk=()=>PAD_MODE>=2, canPlay=()=>!!link||guestsOk();
   nameInput.value=myName;
+  let note='', noteUntil=0;
+  window.onPadMsg=m=>{
+    if(m.type==='linkcode'){ $('link-code').textContent='!link '+m.code; linkModal.hidden=false; }
+    else if(m.type==='linked'){ link={key:m.key, name:m.name, platform:m.platform}; if(m.token) store.set('chatcats_link',m.token); linkModal.hidden=true;
+      $('play-linked-name').textContent=m.name; note='✓ linked to '+m.name; noteUntil=performance.now()+4000; }
+    else if(m.type==='padmsg'){ note=m.text; noteUntil=performance.now()+5000; }
+    refresh(); };
+  const askLink=()=>net.send({type:'link'});
+  $('play-btn-link').addEventListener('click',e=>{ e.stopPropagation(); askLink(); });
+  $('link-close').addEventListener('click',e=>{ e.stopPropagation(); linkModal.hidden=true; });
+  linkModal.addEventListener('pointerdown',e=>e.stopPropagation());
+  $('play-btn-unlink').addEventListener('click',e=>{ e.stopPropagation(); net.send({type:'unlink', token:store.get('chatcats_link')}); store.set('chatcats_link',''); link=null; refresh(); });
   nameInput.addEventListener('change',()=>{ const clean=nameInput.value.replace(/[^\w]/g,'').slice(0,20);
     if(clean && clean!==myName){ myName=clean; store.set('chatcats_user',clean); } nameInput.value=myName; refresh(); });
   let cooldownUntil=0;
@@ -954,17 +981,17 @@ if(PLAY){
   function send(cmd){ if(performance.now()<cooldownUntil) return false; cooldownUntil=performance.now()+2500; net.send({type:'cmd', user:myName, cmd}); return true; }
   // dock state, own-cat highlight and cooldown countdown, a few times a second
   function refresh(){ const c=mine(), left=Math.max(0,Math.ceil((cooldownUntil-performance.now())/1000));
-    document.body.classList.toggle('has-pet',!!c);
-    status.textContent=c?(left?`⏳ ${left}s`:'your pet is in the room — tap to play'):'no pet yet — style one to join!';
+    document.body.classList.toggle('has-pet',!!c); document.body.classList.toggle('linked',!!link); document.body.classList.toggle('guests',guestsOk());
+    status.textContent=performance.now()<noteUntil?note:!canPlay()?'link your chat account to play':c?(left?`⏳ ${left}s`:'your pet is in the room — tap to play'):'no pet yet — style one to join!';
     for(const b of document.querySelectorAll('#play-dock .dock-btn')) b.disabled=!!left;
-    for(const o of cats.values()) o.tag.classList.toggle('me',o===c); }
+    for(const o of cats.values()) o.tag.classList.toggle('me',o===c); window.playFollow=c||null; }
   setInterval(refresh,250);
   for(const b of document.querySelectorAll('#play-dock .dock-btn')) b.addEventListener('click',e=>{ e.stopPropagation();
-    if(!mine()){ openModal(); return; } if(send(b.dataset.cmd)) refresh(); });
+    if(!canPlay()){ askLink(); return; } if(!mine()){ openModal(); return; } if(send(b.dataset.cmd)) refresh(); });
   // customizer
   function openModal(){ $('opt-species-wrap').hidden=SPECIES_MODE!=='mixed'; const c=mine(); if(c) for(const [id,v] of [['opt-body',c.look.body],['opt-eyes',c.look.eyes],['opt-pattern',c.look.pattern],['opt-hat',c.look.hat||'none'],['opt-acc',c.look.acc||'none'],['opt-size',c.look.size||'adult'],['opt-species',c.look.species]]) for(const x of $(id).children) x.classList.toggle('on',x.dataset.val===v);
     modal.hidden=false; }
-  $('play-btn-restyle').addEventListener('click',e=>{ e.stopPropagation(); openModal(); });
+  $('play-btn-restyle').addEventListener('click',e=>{ e.stopPropagation(); if(canPlay()) openModal(); else askLink(); });
   $('modal-close').addEventListener('click',e=>{ e.stopPropagation(); modal.hidden=true; });
   modal.addEventListener('click',e=>{ if(e.target===modal) modal.hidden=true; });
   modal.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -989,7 +1016,7 @@ function applyInit(m){
   if(!envLocked && m.env) setEnv(m.env);
   if(m.species) SPECIES_MODE=m.species;
   if(m.volume!=null) SFX.volume(m.volume);
-  if(m.webPlay!=null) document.body.classList.toggle('nopad',!+m.webPlay);
+  if(m.webPlay!=null){ PAD_MODE=+m.webPlay; document.body.classList.toggle('nopad',!PAD_MODE); }
   if(m.holiday!=null && !q.get('holiday')) setHoliday(m.holiday);
   if(m.autoRefillMin!=null) AUTO_REFILL_MIN=+m.autoRefillMin;
   if(m.chaos!=null) CHAOS=+m.chaos;
@@ -1186,6 +1213,7 @@ function claimTreat(c,tr){ if(c.dead||tr.userData.gone) return; c.giveUp(); c.wa
 let last=performance.now();
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000); last=now; const t=now/1000;
+  if(Math.abs(camera.aspect-innerWidth/innerHeight)>1e-3) resize();   // missed resize events (phone rotation, OBS source resize) would leave tags off their cats
   for(const p of props){
     if(p.type==='toy'){ p.x+=p.vx*dt; p.z+=p.vz*dt; const f=Math.pow(0.3,dt); p.vx*=f; p.vz*=f;
       if(p.x<-XMAX||p.x>XMAX){ p.vx*=-0.7; p.x=clamp(p.x,-XMAX,XMAX); } if(p.z<ZMIN||p.z>ZMAX){ p.vz*=-0.7; p.z=clamp(p.z,ZMIN,ZMAX); }
@@ -1237,6 +1265,7 @@ function frame(now){
   for(const p of props) if(p.label){ const v=_lv.set(p.x,1.6,p.z).project(camera); p.label.style.left=(v.x+1)/2*innerWidth+'px'; p.label.style.top=(1-v.y)/2*innerHeight+'px'; }
   if(!PLAY && AUTO_REFILL_MIN>0 && now-lastRefill>AUTO_REFILL_MIN*60000){ lastRefill=now; if(props.some(p=>p.amount!=null&&p.amount<3)){ refill(); toast('auto refill'); } }
   for(const p of props) if(p.drop){ p.mesh.position.y=Math.max(0,p.mesh.position.y-dt*16); if(p.mesh.position.y<=0) p.drop=false; }
+  if(PLAY) window.playCam?.(dt);
   renderer.render(scene,camera);
   if(photoWanted){ photoWanted=false; try{ const data=renderer.domElement.toDataURL('image/jpeg',0.82); net.send({type:'photo', data, by:photoBy}); toast('📸 sent'); }catch(e){ toast('photo failed: '+e.message); } }
   requestAnimationFrame(frame);

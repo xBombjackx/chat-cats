@@ -90,7 +90,7 @@
     </div>
     <div class="row" style="align-items:center">
       <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5"></label>
-      <label><input type="checkbox" id="s-webPlay"> viewers can play from the companion page</label>
+      <label>viewers on the companion page <select id="s-webPlay"><option value="2">play (anyone)</option><option value="1">play (chatters who !link)</option><option value="0">watch + boop only</option></select></label>
     </div>
     <div class="row"><button id="savesettings">Save</button><span class="hint" id="s-note" style="margin:0;align-self:center">…</span></div>
     <div class="hint">Chaos scales fights, stalks, sneak attacks and box ambushes: 0.5 is cozy, 1 is default, 2 is a bar fight.</div>
@@ -103,9 +103,23 @@
   <div id="play-user-badge">
     <span class="avatar">🐾</span>
     <span class="label">Playing as</span>
-    <input type="text" id="play-username" maxlength="20" placeholder="your name">
+    <input type="text" id="play-username" class="guest-only" maxlength="20" placeholder="your name">
+    <b id="play-linked-name" class="linked-only"></b>
     <button id="play-btn-restyle">🎨 Style Pet</button>
+    <button id="play-btn-link" class="guest-only" title="use the cat you already have in chat">🔗 I'm in chat</button>
+    <button id="play-btn-unlink" class="linked-only" title="stop controlling your chat cat from this page">unlink</button>
     <span id="play-status"></span>
+  </div>
+
+  <div id="link-modal" class="modal-backdrop" hidden>
+    <div class="modal-card link-card">
+      <div class="modal-header"><h3>🔗 Link your chat cat</h3><button id="link-close" class="modal-close-btn">&times;</button></div>
+      <div class="modal-body">
+        <p>Type this in the stream chat:</p>
+        <div id="link-code">…</div>
+        <p class="hint">This page will then control the cat you already have in chat. The code works for 5 minutes, and this browser stays linked next time.</p>
+      </div>
+    </div>
   </div>
 
   <div id="play-dock">
@@ -116,7 +130,9 @@
     <button class="dock-btn" data-cmd="!loaf">🍞 Loaf</button>
     <button class="dock-btn" data-cmd="!sleep">💤 Sleep</button>
     <button class="dock-btn" data-cmd="!zoomies">💨 Zoomies</button>
-    <button class="dock-btn dock-btn-highlight" data-cmd="!join">🏆 Join Race</button>
+    <button class="dock-btn" data-cmd="!roll">🙃 Roll</button>
+    <button class="dock-btn" data-cmd="!pounce">🐾 Pounce</button>
+    <button class="dock-btn dock-btn-highlight" data-cmd="!join">🏆 Join game</button>
     <button class="dock-btn" data-cmd="!afk">🌙 AFK</button>
   </div>
 

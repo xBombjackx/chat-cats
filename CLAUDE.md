@@ -33,7 +33,8 @@ Stream overlay: voxel cats controlled by Twitch/Kick chat. Owner streams on Twit
 - Server settings live in `cfg` (sqlite-backed, `/api/settings`), not constants. `MAX_CATS` on the overlay is pushed via a `config` message.
 - Sound: `SFX(kind, cat)` from `sound.js` (synth only, rate-limited, silent on `PLAY`). `voice()` already plays the matching sound, so new voice lines get audio for free. New kinds = one entry in `SOUNDS` + `GAP`.
 - Join windows (race, `game.open`) show `joinCard(title, secs, players(), stillOpen())`; new join-style games should call it too.
-- Companion pad: `cmd` from a `play` socket becomes `onChat({platform:'web'})` on the server; gated by `cfg.webPlay`, one name per page per minute. Mirrored `state` carries the full look (incl. acc/spots).
+- Companion pad: `cmd` from a `play` socket becomes `onChat` on the server — as the linked chatter if the socket did `!link <code>` (token in localStorage, `links` in kv), else as a `web:` guest. `cfg.webPlay` 0/1/2 = off / linked only / anyone. Mirrored `state` carries the full look (incl. acc/spots). On narrow screens `PLAY_PAN` frames half the stage and `camPan` follows `playFollow`.
+- `TUNNEL=1` spawns cloudflared and sets `status.publicUrl`; with no `ADMIN_KEY` a key is generated into kv `adminKey`.
 - Meshes share materials and geometries (`mat()`, `boxGeo()`, decal caches). Never mutate a mesh's `.material` or `.geometry` in place — assign a new one.
 - Style: casual code, terse comments, no over-engineering. Owner prefers blunt feedback.
 

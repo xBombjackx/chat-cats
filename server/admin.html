@@ -26,9 +26,9 @@
     <div class="step"><b>1. OBS</b> → Sources → + → <i>Browser</i>. Paste this URL, set width/height to your canvas (e.g. 1920×1080) and tick <i>Control audio via OBS</i> so the meows land on their own mixer track.</div>
     <div class="copyrow"><code id="obsurl"></code><button data-copy="obsurl">Copy</button></div>
     <div class="step"><b>2. Your webcam / alerts</b>: open the overlay in a browser (<a id="ovlink" target="_blank">here</a>), press <kbd>H</kbd>, then <i>Props → Draw zone</i> over them so cats walk round.</div>
-    <div class="step"><b>3. Chat</b>: add a bot command so viewers can find the companion page (they can watch, boop and play with their pet there).</div>
+    <div class="step"><b>3. Chat</b>: viewers play along on the companion page (watch, boop, drive their pet from buttons, <code>!link</code> it to their chat cat). Typing <code>!play</code> in chat shows the link on stream for 10 s; a bot command helps too:</div>
     <div class="copyrow"><code id="botcmd"></code><button data-copy="botcmd">Copy</button></div>
-    <div class="hint">The companion link only works for viewers once the server is reachable from outside (a tunnel like cloudflared or ngrok). Swap <code>localhost:…</code> for the tunnel address. With a tunnel, set <code>ADMIN_KEY</code> in .env.</div>
+    <div class="hint" id="tunnelhint">Viewers can only reach the companion page through a tunnel. Easiest: install cloudflared (<code>winget install Cloudflare.cloudflared</code>), put <code>TUNNEL=1</code> in .env and restart. The public link shows up here and an admin key is made for you (the URLs on this card include it).</div>
   </div>
   <div class="panel">
     <h2>Status</h2>
@@ -46,7 +46,7 @@
       <label><input type="checkbox" id="s-predictions"> race predictions</label>
       <label><input type="checkbox" id="s-daynight"> day/night by the clock</label>
       <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5" style="width:64px"></label>
-      <label><input type="checkbox" id="s-webPlay"> viewers can play from the companion page</label>
+      <label>viewers on the companion page <select id="s-webPlay"><option value="2">play (anyone)</option><option value="1">play (chatters who !link)</option><option value="0">watch + boop only</option></select></label>
       <label>animals <select id="s-species"><option value="cat">cats</option><option value="dog">dogs</option><option value="raccoon">raccoons</option><option value="otter">otters</option><option value="mixed">mixed (each chatter picks)</option></select></label>
       <label>holiday <select id="s-holiday"><option value="none">none</option><option value="halloween">halloween</option><option value="xmas">christmas</option></select></label>
       <label>room <select id="s-env"><option value="none">none (transparent)</option><option value="bedroom">bedroom</option><option value="kitchen">kitchen</option><option value="living">living room</option><option value="garden">garden</option></select></label>
@@ -117,7 +117,7 @@
     ws.onopen=()=>{ ws.send(JSON.stringify({type:'hello',role:'admin',key:KEY})); $('#d-ws').classList.add('on'); };
     ws.onclose=()=>{ $('#d-ws').classList.remove('on'); setTimeout(connect,1500); };
     ws.onmessage=e=>{ const m=JSON.parse(e.data);
-      if(m.type==='status'){ $('#d-twitch').classList.toggle('on',m.twitch); $('#d-kick').classList.toggle('on',m.kick); $('#d-ov').classList.toggle('on',m.overlays>0); $('#ovn').textContent=m.overlays; $('#pln').textContent=m.players||0; }
+      if(m.type==='status'){ setPublic(m.publicUrl); $('#d-twitch').classList.toggle('on',m.twitch); $('#d-kick').classList.toggle('on',m.kick); $('#d-ov').classList.toggle('on',m.overlays>0); $('#ovn').textContent=m.overlays; $('#pln').textContent=m.players||0; }
       if(m.type==='log'){ const d=document.createElement('div'); d.innerHTML=`<span style="opacity:.6">[${m.platform}]</span> <b></b>: <span></span>`; d.querySelector('b').textContent=m.user; d.querySelector('span:last-child').textContent=m.msg; log.prepend(d); while(log.children.length>60) log.lastChild.remove(); }
     };
   }
@@ -160,14 +160,17 @@
   $('#playurl').textContent=location.origin+'/play';
   const kq=KEY?'&key='+encodeURIComponent(KEY):'';
   $('#obsurl').textContent=location.origin+'/?ui=0&bg=0'+kq; $('#ovlink').href='/?bg=0'+kq;
-  $('#botcmd').textContent='!cats → 🐾 play with the cats on stream: '+location.origin+'/play  ·  type !cat in chat to get your own';
+  function setPublic(u){ const base=u||location.origin; $('#playurl').textContent=base+'/play';
+    $('#botcmd').textContent='!cats → 🐾 play with the cats on stream: '+base+'/play  ·  type !cat in chat to get your own, !link on that page to drive it';
+    $('#tunnelhint').innerHTML=u?'✅ Public link is live: <code>'+u+'/play</code>. Quick tunnels get a new address every restart — update your bot command.':$('#tunnelhint').innerHTML; }
+  setPublic(null);
   for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent); b.textContent='Copied ✓'; }catch{ b.textContent='select + ctrl+C'; } setTimeout(()=>b.textContent='Copy',1600); };
   $('#sdurl').textContent=location.origin+'/api/event/fish';
   if(KEY) for(const c of document.querySelectorAll('.hint code')) if(c.textContent.includes('/api/')) c.textContent+=(c.textContent.includes('?')?'&':'?')+'key=…';
   const SKEYS=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos','volume'];
-  const showSettings=s=>{ for(const k of SKEYS) $('#s-'+k).value=s[k]; $('#s-predictions').checked=!!s.predictions; $('#s-daynight').checked=!!s.daynight; $('#s-webPlay').checked=!!s.webPlay; $('#s-env').value=s.env||'none'; $('#s-species').value=s.species||'cat'; $('#s-holiday').value=s.holiday||'none'; };
+  const showSettings=s=>{ for(const k of SKEYS) $('#s-'+k).value=s[k]; $('#s-predictions').checked=!!s.predictions; $('#s-daynight').checked=!!s.daynight; $('#s-webPlay').value=String(s.webPlay??2); $('#s-env').value=s.env||'none'; $('#s-species').value=s.species||'cat'; $('#s-holiday').value=s.holiday||'none'; };
   fetch('/api/settings').then(r=>r.json()).then(showSettings);
-  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, webPlay:$('#s-webPlay').checked?1:0, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); };
+  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, webPlay:+$('#s-webPlay').value, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); };
 </script>
 </body>
 </html>

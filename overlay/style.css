@@ -33,7 +33,7 @@ body.night.demo-bg {
 }
 body.night.env { background: #0b0a14; }
 
-#c { position: fixed; inset: 0; display: block; }
+#c { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 #labels { position: fixed; inset: 0; pointer-events: none; }
 
 /* Streamer overlay name tags: cozy translucent dark pill badges */
@@ -715,3 +715,21 @@ body.nopad #play-dock, body.nopad #play-btn-restyle, body.nopad #play-status { d
 #joincard span { font-size: 13px; font-weight: 700; opacity: .85; }
 #joincard kbd { background: #ffd166; color: #3a2400; border-radius: 6px; padding: 0 6px; font: inherit; font-weight: 900; }
 #joincard i { font-style: normal; font-size: 12.5px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+
+/* pad: guest vs linked chat account */
+body.play .linked-only { display: none; }
+body.play.linked .linked-only { display: inline-block; }
+body.play.linked .guest-only { display: none; }
+body.play:not(.guests) #play-username, body.play:not(.guests) #play-user-badge .label { display: none; }
+#play-linked-name { font-size: 13px; }
+#play-btn-link, #play-btn-unlink { border-radius: 999px; padding: 4.5px 11px; font-size: 12px; }
+#play-btn-unlink { background: transparent; box-shadow: none; opacity: .6; }
+body.play:not(.guests):not(.linked) #play-btn-link { background: linear-gradient(135deg, #8b6cf0, #6d4fe0); color: #fff; border-color: #5a3fc9; }
+.link-card { max-width: 380px; text-align: center; }
+.link-card p { margin: 6px 0; }
+#link-code { font-size: 34px; font-weight: 900; letter-spacing: 1px; background: var(--paper2); border: 2px dashed var(--line); border-radius: 14px; padding: 12px; margin: 10px 0; user-select: all; }
+@media (max-width: 560px) {
+  #play-dock { bottom: 8px; left: 8px; right: 8px; transform: none; max-width: none; padding: 6px; gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .dock-btn { padding: 8px 9px; font-size: 12.5px; }
+  #playhint { bottom: auto; top: 96px; font-size: 12px; }
+}
