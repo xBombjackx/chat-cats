@@ -2,96 +2,184 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Chat Cats — admin</title>
+<title>Chat Cats — Admin</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <style>
   body{background:#2e2740;padding:24px;overflow:auto}
   .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
-  .panel{position:static;width:340px}
+  .panel{position:static;width:356px;max-height:none}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c44;margin-right:6px;vertical-align:middle}
   .dot.on{background:#5c5}
-  #log{max-height:260px}
+  #log{max-height:220px}
   code{background:var(--paper2);padding:1px 5px;border-radius:5px;font-size:12px}
   .step{font-size:13px;line-height:1.45;margin-top:8px}
-  .copyrow{display:flex;gap:6px;align-items:center;margin-top:6px}
-  .copyrow code{flex:1;min-width:0;word-break:break-all;padding:6px 8px;font-size:12px;line-height:1.4}
+  .copyrow{display:flex;gap:6px;align-items:center;margin-top:5px}
+  .copyrow code{flex:1;min-width:0;word-break:break-all;padding:5px 8px;font-size:11.5px;line-height:1.35}
   kbd{background:var(--paper2);border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;font-size:12px}
+  textarea{width:100%;font:inherit;font-size:12px;margin-top:6px;border:1.5px solid var(--line);border-radius:10px;padding:6px;color:var(--ink);background:#fff}
+  .mod-list{max-height:180px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:5px}
+  .mod-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:12px}
+  .mod-item b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mod-item .acts{display:flex;gap:4px;flex-shrink:0}
+  .mod-item button{padding:3px 7px;font-size:11px}
+  .dcf-box{background:var(--paper2);border:2px dashed var(--accent);border-radius:12px;padding:10px;margin-top:8px;text-align:center}
+  .dcf-code{font-size:24px;font-weight:900;letter-spacing:2px;margin:4px 0}
+  .hp-row{display:flex;gap:4px;flex-wrap:wrap;background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:6px;margin-top:6px;align-items:center}
+  .hp-row input,.hp-row select{font-size:11.5px;padding:3px 6px}
+  /* Compact OBS Custom Browser Dock (?dock=1) */
+  body.dock{background:#181523;padding:8px;overflow-x:hidden}
+  body.dock .wrap{flex-direction:column;gap:8px;width:100%;min-width:0}
+  body.dock .panel{width:100%;min-width:0;max-width:100%;border-radius:14px;padding:10px 12px;background:#241f35;color:#f5efe6;border-color:#3b3356}
+  body.dock .panel h2{color:#fffaf2;font-size:14px}
+  body.dock .dock-hide{display:none}
+  body.dock button{background:#342d4c;color:#f5efe6;border-color:#4b416c;padding:5px 8px;font-size:12px}
+  body.dock button.ev{background:linear-gradient(135deg,#eb8957,#df7643);color:#fff;border-color:#d16b38}
+  body.dock input,body.dock select,body.dock textarea{background:#191526;color:#f5efe6;border-color:#4b416c}
+  body.dock .mod-item{background:#1e192d;border-color:#3b3356}
+  body.dock code{background:#1e192d;border-color:#3b3356;color:#ffd166}
+  .dock-bar{display:none;gap:4px;margin-bottom:8px}
+  body.dock .dock-bar{display:flex}
+  .dock-bar button{flex:1;padding:6px 4px;font-size:12px}
+  .dock-bar button.on{background:var(--accent);color:#fff;border-color:var(--accent-hover)}
 </style>
 </head>
 <body>
+<div class="dock-bar" id="dock-tabs">
+  <button data-dt="events" class="on">Events</button>
+  <button data-dt="room">Room</button>
+  <button data-dt="mod">Cats</button>
+  <button data-dt="status">Setup</button>
+</div>
 <div class="wrap">
-  <div class="panel" id="setup">
+  <div class="panel" id="setup" data-dsec="status">
     <h2>Set up your stream</h2>
-    <div class="step"><b>1. OBS</b> → Sources → + → <i>Browser</i>. Paste this URL, set width/height to your canvas (e.g. 1920×1080) and tick <i>Control audio via OBS</i> so the meows land on their own mixer track.</div>
+    <div class="step"><b>1. Live Channels</b> (no .env editing needed — saves &amp; reconnects live):</div>
+    <div class="row">
+      <label style="flex:1">Twitch <input type="text" id="s-twitchChannel" placeholder="yourchannel" style="width:100%"></label>
+      <label style="flex:1">Kick <input type="text" id="s-kickChannel" placeholder="optional" style="width:100%"></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Display name <input type="text" id="s-channelName" placeholder="for !photo & Gazette" style="width:100%"></label>
+      <button id="savechannels" class="ev">Save &amp; Connect</button>
+    </div>
+    <div class="step"><b>2. OBS Browser Source</b> (1920×1080, tick <i>Control audio via OBS</i>):</div>
     <div class="copyrow"><code id="obsurl"></code><button data-copy="obsurl">Copy</button></div>
-    <div class="step"><b>2. Your webcam / alerts</b>: open the overlay in a browser (<a id="ovlink" target="_blank">here</a>), press <kbd>H</kbd>, then <i>Props → Draw zone</i> over them so cats walk round.</div>
-    <div class="step"><b>3. Chat</b>: viewers play along on the companion page (watch, boop, drive their pet from buttons, <code>!link</code> it to their chat cat). Typing <code>!play</code> in chat shows the link on stream for 10 s; a bot command helps too:</div>
-    <div class="copyrow"><code id="botcmd"></code><button data-copy="botcmd">Copy</button></div>
-    <div class="hint" id="tunnelhint">Viewers can only reach the companion page through a tunnel. Easiest: install cloudflared (<code>winget install Cloudflare.cloudflared</code>), put <code>TUNNEL=1</code> in .env and restart. The public link shows up here and an admin key is made for you (the URLs on this card include it).</div>
-  </div>
-  <div class="panel">
-    <h2>Status</h2>
-    <div><span class="dot" id="d-ws"></span>server</div>
-    <div><span class="dot" id="d-twitch"></span>twitch</div>
-    <div><span class="dot" id="d-kick"></span>kick</div>
-    <div><span class="dot" id="d-ov"></span>overlay(s) connected: <b id="ovn">0</b> · companion viewers: <b id="pln">0</b></div>
-    <h2 style="margin-top:10px">Settings</h2>
-    <div class="row" style="align-items:center">
-      <label>cat cap <input type="number" id="s-maxCats" min="1" max="200" style="width:64px"></label>
-      <label>cooldown ms <input type="number" id="s-cooldownMs" min="0" step="100" style="width:80px"></label>
-    </div>
-    <div class="row" style="align-items:center">
-      <label>respawn h <input type="number" id="s-respawnHours" min="0" step="1" style="width:64px"></label>
-      <label>auto refill min <input type="number" id="s-autoRefillMin" min="0" style="width:64px"></label>
-      <label>chaos <input type="number" id="s-chaos" min="0.25" max="3" step="0.25" style="width:64px"></label>
-    </div>
-    <div class="row" style="align-items:center">
-      <label><input type="checkbox" id="s-predictions"> race predictions</label>
-      <label><input type="checkbox" id="s-daynight"> day/night by the clock</label>
-    </div>
-    <div class="row" style="align-items:center">
-      <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5" style="width:64px"></label>
-      <label>viewers on the companion page <select id="s-webPlay"><option value="2">play (anyone)</option><option value="1">play (chatters who !link)</option><option value="0">watch + boop only</option></select></label>
-    </div>
-    <div class="row" style="align-items:center">
-      <label>animals <select id="s-species"><option value="cat">cats</option><option value="dog">dogs</option><option value="raccoon">raccoons</option><option value="otter">otters</option><option value="mixed">mixed (each chatter picks)</option></select></label>
-      <label>holiday <select id="s-holiday"><option value="none">none</option><option value="halloween">halloween</option><option value="xmas">christmas</option></select></label>
-      <label>room <select id="s-env"><option value="none">none (transparent)</option><option value="bedroom">bedroom</option><option value="kitchen">kitchen</option><option value="living">living room</option><option value="garden">garden</option></select></label>
-    </div>
-    <div class="row" style="align-items:center"><button id="savesettings">Save</button><span class="hint" id="s-note" style="margin:0;align-self:center"></span></div>
-    <div class="hint">Companion page for viewers: <code id="playurl"></code> — they see the cats live and click to boop them.</div>
-    <div class="hint">Stream Deck: GET or POST <code>/api/event/&lt;name&gt;</code>, e.g. <code id="sdurl">http://localhost:8080/api/event/fish</code>.<br>
-    Fake chat: <code>/api/chat?user=bob&amp;msg=!meow</code></div>
+    <div class="step"><b>Vertical 9:16 Cat Tower</b> (TikTok / Shorts, 1080×1920):</div>
+    <div class="copyrow"><code id="verturl"></code><button data-copy="verturl">Copy</button></div>
+    <div class="step"><b>OBS Custom Browser Dock</b> (<i>Docks → Custom Browser Docks</i>):</div>
+    <div class="copyrow"><code id="dockurl"></code><button data-copy="dockurl">Copy</button></div>
+    <div class="step"><b>3. Webcam no-go zones</b>: open the overlay (<a id="ovlink" target="_blank">here</a>), press <kbd>H</kbd>, then <i>Props → Draw zone</i>.</div>
+    <div class="step dock-hide"><b>4. Companion /play</b>:</div>
+    <div class="copyrow dock-hide"><code id="botcmd"></code><button data-copy="botcmd">Copy</button></div>
+    <div class="hint dock-hide" id="tunnelhint">Runs 100% locally ($0). Optional: set <code>TUNNEL=1</code> with <code>cloudflared</code> for a free public <code>/play</code> link.</div>
   </div>
 
-  <div class="panel">
+  <div class="panel" data-dsec="room">
+    <h2>Status</h2>
+    <div><span class="dot" id="d-ws"></span>server · <span class="dot" id="d-twitch"></span>twitch · <span class="dot" id="d-kick"></span>kick · <span class="dot" id="d-yt"></span>youtube</div>
+    <div><span class="dot" id="d-ov"></span>overlays: <b id="ovn">0</b> · companion viewers: <b id="pln">0</b></div>
+    <h2 style="margin-top:10px">Room &amp; Settings</h2>
+    <div class="row" style="align-items:center">
+      <label>animals <select id="s-species"><option value="cat">cats</option><option value="dog">dogs</option><option value="raccoon">raccoons</option><option value="otter">otters</option><option value="fox">foxes</option><option value="bunny">bunnies</option><option value="mixed">mixed</option></select></label>
+      <label>room <select id="s-env"><option value="none">none (transparent)</option><option value="bedroom">bedroom</option><option value="kitchen">kitchen</option><option value="living">living room</option><option value="garden">garden</option><option value="cafe">cat café</option><option value="rooftop">lo-fi rooftop</option></select></label>
+      <label>holiday <select id="s-holiday"><option value="none">none</option><option value="halloween">halloween</option><option value="xmas">christmas</option></select></label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label>cat cap <input type="number" id="s-maxCats" min="1" max="200" style="width:60px"></label>
+      <label>cooldown ms <input type="number" id="s-cooldownMs" min="0" step="100" style="width:74px"></label>
+      <label>chaos <input type="number" id="s-chaos" min="0.25" max="3" step="0.25" style="width:58px"></label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label>respawn h <input type="number" id="s-respawnHours" min="0" step="1" style="width:58px"></label>
+      <label>refill min <input type="number" id="s-autoRefillMin" min="0" style="width:58px"></label>
+      <label>🔊 vol <input type="number" id="s-volume" min="0" max="100" step="5" style="width:58px"></label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label><input type="checkbox" id="s-ecoMode"> Eco 30fps</label>
+      <label><input type="checkbox" id="s-smartTags"> Smart tag fade</label>
+      <label><input type="checkbox" id="s-daynight"> Day/night</label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label><input type="checkbox" id="s-predictions"> Race predictions</label>
+      <label><input type="checkbox" id="s-chatAnnounce"> Auto-reply !play</label>
+      <label><input type="checkbox" id="s-unlockAllCosmetics"> Unlock all cosmetics</label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label style="flex:1">Room poster / TV <input type="text" id="s-posterUrl" placeholder="cotd (live TV) or image URL" style="width:100%"></label>
+    </div>
+    <div class="row" style="align-items:center">
+      <label>Companion <select id="s-webPlay"><option value="2">play (anyone)</option><option value="1">linked chatters</option><option value="0">watch + boop</option></select></label>
+      <button id="savesettings" class="ev">Save Settings</button>
+      <span class="hint" id="s-note" style="margin:0"></span>
+    </div>
+    <div class="hint dock-hide">Companion: <code id="playurl"></code> · Stream Deck: <code id="sdurl"></code><br>
+    Streamer.bot / TikFinity webhook: <code id="whurl"></code></div>
+  </div>
+
+  <div class="panel" data-dsec="events">
     <h2>Events</h2>
     <div class="row">
-      <button class="ev" data-ev="wrestlemania">Cat Wrestlemania</button>
-      <button class="ev" data-ev="catnip">Load catnip</button>
+      <button class="ev" data-ev="feeding">Feeding</button>
+      <button class="ev" data-ev="treat">Treat</button>
+      <button class="ev" data-ev="boxes">Boxes</button>
       <button class="ev" data-ev="fish">Fish rain</button>
-      <button class="ev" data-ev="laser">Laser pointer</button>
-      <button class="ev" data-ev="nap">Nap time</button>
-      <button class="ev" data-ev="race">Cat race</button>
-      <button class="ev" data-ev="feeding">Feeding time</button><button class="ev" data-ev="treat">Treat</button><button class="ev" data-ev="boxes">Box drop</button>
-      <button class="ev" data-ev="vacuum">Vacuum</button><button class="ev" data-ev="doorbell">Doorbell</button><button class="ev" data-ev="cucumber">Cucumber</button><button class="ev" data-ev="confetti">Confetti</button><button class="ev" data-ev="birthday">🎂 Birthday girl</button><button class="ev" data-ev="weather">Weather</button><button class="ev" data-ev="beds">Musical beds</button><button class="ev" data-ev="rlgl">Red light green light</button><button class="ev" data-ev="tug">Tug of war</button><button class="ev" data-ev="photo">📸 Photo</button><button class="ev" data-ev="catniproulette">Catnip roulette</button><button class="ev" data-ev="boxroulette">Box roulette</button>
+      <button class="ev" data-ev="laser">Laser</button>
+      <button class="ev" data-ev="catnip">Catnip</button>
+      <button class="ev" data-ev="nap">Nap</button>
+      <button class="ev" data-ev="vacuum">Vacuum</button>
+      <button class="ev" data-ev="doorbell">Doorbell</button>
+      <button class="ev" data-ev="cucumber">Cucumber</button>
+      <button class="ev" data-ev="weather">Weather</button>
+      <button class="ev" data-ev="wrestlemania">Wrestlemania</button>
+      <button class="ev" data-ev="confetti">Confetti</button>
+      <button class="ev" data-ev="birthday">🎂 Birthday</button>
+      <button class="ev" data-ev="pomodoro">📚 Pomodoro</button>
+      <button class="ev" data-ev="photo">📸 Photo</button>
+      <button class="ev" data-ev="gazette">📰 Gazette</button>
     </div>
-    <div class="row"><button data-ev="refill">Refill bowls</button><button data-ev="clearprops">Clear props</button><button id="clearcats">Clear all cats</button></div>
-    <div class="hint">Props are placed by clicking the stage on the overlay page (press H there to show the UI).</div>
+    <h2 style="margin-top:10px">Minigames</h2>
+    <div class="row">
+      <button class="ev" data-ev="race">🏁 Race</button>
+      <button class="ev" data-ev="steeplechase">🚧 Steeplechase</button>
+      <button class="ev" data-ev="bossvac">🤖 Mega-Vac Raid</button>
+      <button class="ev" data-ev="beds">🛏️ Musical beds</button>
+      <button class="ev" data-ev="rlgl">🚦 Red light</button>
+      <button class="ev" data-ev="tug">🪢 Tug of war</button>
+      <button class="ev" data-ev="boxroulette">📦 Box roulette</button>
+      <button class="ev" data-ev="catniproulette">🎰 Catnip roulette</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button data-ev="refill">Refill bowls</button>
+      <button data-ev="clearprops">Clear props</button>
+      <button id="clearcats">Clear all cats</button>
+    </div>
   </div>
 
-  <div class="panel" id="tw">
-    <h2>Twitch subs / bits / raids / redeems</h2>
+  <div class="panel" data-dsec="mod">
+    <h2>Active Cats &amp; Moderation <button id="cats-refresh" style="font-size:11px;padding:2px 7px">refresh</button></h2>
+    <div class="mod-list" id="cat-list"><div class="hint">loading…</div></div>
+    <h2 style="margin-top:10px">Blocked Words <span class="sub">comma or newline separated (blocks !name &amp; /play guest names)</span></h2>
+    <textarea id="s-blockedWords" rows="2" placeholder="extra blocked words…"></textarea>
+    <div class="row"><button id="saveblocked">Save filter</button><span class="hint" id="bw-note" style="margin:0"></span></div>
+    <h2 style="margin-top:12px">House Pets <span class="sub">permanent channel mascots (up to 3, never evicted)</span></h2>
+    <div id="hp-list"></div>
+    <div class="row"><button id="hp-add">+ Add house pet</button><button id="hp-save" class="ev">Save house pets</button><span class="hint" id="hp-note" style="margin:0"></span></div>
+  </div>
+
+  <div class="panel dock-hide" id="tw" data-dsec="status">
+    <h2>Twitch Subs / Bits / Raids / Points</h2>
+    <div class="row" style="align-items:center">
+      <label style="flex:1">Twitch Client ID <input type="text" id="s-twitchClientId" placeholder="public client ID (no secret needed)" style="width:100%"></label>
+      <button id="savecid">Save ID</button>
+    </div>
     <div id="tw-body" class="hint">loading…</div>
     <div class="row" id="tw-actions"></div>
-    <h2 style="margin-top:10px">Channel point rewards</h2>
-    <div class="hint">One per line: <code>reward title => action</code>. Action is an event name (<span id="tw-events"></span>) or a chat command run as the redeemer, with their input appended, e.g. <code>Custom cat => !cat</code>.</div>
-    <textarea id="redeems" rows="5" style="width:100%;font:inherit;font-size:12px;margin-top:6px;border:2px solid var(--line);border-radius:10px;padding:6px"></textarea>
-    <div class="row" style="align-items:center"><button id="saveredeems">Save mapping</button><span class="hint" id="rw-note" style="margin:0;align-self:center"></span><span class="hint" id="tw-rewards"></span></div>
+    <div id="dcf-area" hidden></div>
+    <h2 style="margin-top:10px">Channel Point Rewards</h2>
+    <div class="hint">One per line: <code>reward title => action</code> (<span id="tw-events"></span> or <code>!cat</code>).</div>
+    <textarea id="redeems" rows="4"></textarea>
+    <div class="row" style="align-items:center"><button id="saveredeems">Save mapping</button><span class="hint" id="rw-note" style="margin:0"></span><span class="hint" id="tw-rewards"></span></div>
     <h2 style="margin-top:10px">Simulate</h2>
     <div class="row">
       <button data-t="kind=follow&user=new_friend">follow</button><button data-t="kind=sub&user=sub_cat&tier=1000">sub</button>
@@ -100,89 +188,24 @@
     </div>
   </div>
 
-  <div class="panel">
-    <h2>Usage <span style="font-weight:600;opacity:.6;font-size:12px">per day: chat commands · unique chatters · streamer events · overlay-online minutes</span></h2>
+  <div class="panel dock-hide" data-dsec="status">
+    <h2>Usage <span class="sub">cmds · unique chatters · events · online minutes</span></h2>
     <div id="usage" class="hint" style="margin-bottom:10px">loading…</div>
-    <h2>Leaderboard <button id="lb-refresh" style="font-size:12px;padding:2px 8px">refresh</button></h2>
+    <h2>Leaderboard <button id="lb-refresh" style="font-size:11px;padding:2px 7px">refresh</button></h2>
     <div id="lb" class="hint" style="margin-bottom:10px">loading…</div>
     <h2>Chat as someone</h2>
     <div class="row">
-      <input class="user" type="text" id="user" value="streamer" aria-label="username" style="width:100px">
+      <input class="user" type="text" id="user" value="streamer" aria-label="username" style="width:96px">
       <input class="msg" type="text" id="msg" placeholder="!cat orange crown" aria-label="chat message" style="flex:1">
       <button id="send">Send</button>
     </div>
     <div class="row">
-      <button data-m="!cat">!cat</button><button data-m="!meow">!meow</button><button data-m="!jump">!jump</button>
-      <button data-m="!zoomies">!zoomies</button><button data-m="!sleep">!sleep</button><button data-m="!hiss">!hiss</button><button data-m="!leave">!leave</button>
+      <button data-m="!cat">!cat</button><button data-m="!fox">!fox</button><button data-m="!bunny">!bunny</button>
+      <button data-m="!meow">!meow</button><button data-m="!zoomies">!zoomies</button><button data-m="!bap">!bap</button><button data-m="!leave">!leave</button>
     </div>
     <div id="log"></div>
   </div>
 </div>
-<script>
-  const $=s=>document.querySelector(s), log=$('#log');
-  const KEY=new URLSearchParams(location.search).get('key')||'';
-  const _fetch=window.fetch; window.fetch=(u,init={})=>_fetch(u,{...init,headers:{...(init.headers||{}),'x-key':KEY}});   // ADMIN_KEY, if set
-  let ws;
-  function connect(){
-    ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
-    ws.onopen=()=>{ ws.send(JSON.stringify({type:'hello',role:'admin',key:KEY})); $('#d-ws').classList.add('on'); };
-    ws.onclose=()=>{ $('#d-ws').classList.remove('on'); setTimeout(connect,1500); };
-    ws.onmessage=e=>{ const m=JSON.parse(e.data);
-      if(m.type==='status'){ setPublic(m.publicUrl); $('#d-twitch').classList.toggle('on',m.twitch); $('#d-kick').classList.toggle('on',m.kick); $('#d-ov').classList.toggle('on',m.overlays>0); $('#ovn').textContent=m.overlays; $('#pln').textContent=m.players||0; }
-      if(m.type==='log'){ const d=document.createElement('div'); d.innerHTML=`<span style="opacity:.6">[${m.platform}]</span> <b></b>: <span></span>`; d.querySelector('b').textContent=m.user; d.querySelector('span:last-child').textContent=m.msg; log.prepend(d); while(log.children.length>60) log.lastChild.remove(); }
-    };
-  }
-  connect();
-  const send=(user,msg)=>ws?.readyState===1 && ws.send(JSON.stringify({type:'chat',user,msg}));
-  $('#send').onclick=()=>{ const m=$('#msg').value; if(!m) return; send($('#user').value.trim()||'streamer',m); $('#msg').value=''; };
-  $('#msg').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#send').click(); });
-  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>send($('#user').value.trim()||'streamer',b.dataset.m));
-  document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>ws?.readyState===1 && ws.send(JSON.stringify({type:'event',name:b.dataset.ev})));
-  { const b=$('#clearcats'); let armed=null; b.onclick=()=>{ if(!armed){ b.textContent='really? click again'; armed=setTimeout(()=>{ armed=null; b.textContent='Clear all cats'; },4000); return; } clearTimeout(armed); armed=null; b.textContent='Clear all cats'; ws?.readyState===1 && ws.send(JSON.stringify({type:'event',name:'clearcats'})); }; }
-  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>fetch('/api/test?'+b.dataset.t));
-
-  // twitch panel
-  async function loadTwitch(withRewards){
-    const t=await fetch('/api/twitch'+(withRewards?'?rewards=1':'')).then(r=>r.json());
-    const body=$('#tw-body'), act=$('#tw-actions'); act.innerHTML='';
-    $('#tw-events').textContent=(t.events||[]).join(' ');
-    if(!t.configured){ body.innerHTML='Set <code>TWITCH_CLIENT_ID</code> and <code>TWITCH_CLIENT_SECRET</code> in .env (app at dev.twitch.tv/console, redirect URL <code>'+location.origin+'/auth/callback</code>).'; return; }
-    if(!t.connected){ body.textContent='Not connected.'; act.innerHTML='<a href="/auth'+(KEY?'?key='+encodeURIComponent(KEY):'')+'"><button class="ev">Connect Twitch</button></a>'; return; }
-    body.innerHTML=`Connected as <b></b> · EventSub <span class="dot ${t.eventsub?'on':''}"></span> · race predictions ${t.predictions?'on':t.predictionScope?'off':'<i>reconnect to enable</i>'}`; body.querySelector('b').textContent=t.user?.name||t.user?.login||'?';
-    act.innerHTML='<button id="tw-off">Disconnect</button><button id="tw-rw">List rewards</button>';
-    $('#tw-off').onclick=async()=>{ await fetch('/api/twitch/disconnect',{method:'POST'}); loadTwitch(); };
-    $('#tw-rw').onclick=()=>loadTwitch(true);
-    if(t.rewards?.length) $('#tw-rewards').textContent='rewards: '+t.rewards.join(' · ');
-    $('#redeems').value=Object.entries(t.redeems||{}).map(([k,v])=>`${k} => ${v}`).join('\n');
-  }
-  $('#saveredeems').onclick=async()=>{ const map={}; for(const line of $('#redeems').value.split('\n')){ const m=line.match(/^\s*(.+?)\s*=>\s*(.+?)\s*$/); if(m) map[m[1]]=m[2]; }
-    const r=await fetch('/api/redeems',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(map)}).then(r=>r.json());
-    $('#redeems').value=Object.entries(r.redeems||{}).map(([k,v])=>`${k} => ${v}`).join('\n');
-    $('#rw-note').textContent='Saved ✓'; setTimeout(()=>$('#rw-note').textContent='', 2500); };
-  loadTwitch();
-
-  // leaderboard + cat of the day
-  async function loadLb(){ const l=await fetch('/api/leaderboard?n=3').then(r=>r.json()); const el=$('#lb'); el.innerHTML='';
-    const row=(label,list)=>{ const d=document.createElement('div'); d.innerHTML='<b></b> '; d.querySelector('b').textContent=label+':'; d.append(list.length?list.map(x=>`${x.name} (${x.n})`).join(' · '):'—'); el.appendChild(d); };
-    const c=document.createElement('div'); c.innerHTML='✨ cat of the day: <b></b>'; c.querySelector('b').textContent=l.cotd?.name||'(no cats seen this week)'; el.appendChild(c);
-    row('most naps',l.naps); row('most pets given',l.pets); row('most zoomies',l.zoomies); row('race wins',l.wins); row('most booped',l.boops); }
-  $('#lb-refresh').onclick=loadLb; loadLb();
-  fetch('/api/usage?days=10').then(r=>r.json()).then(rows=>{ const el=$('#usage'); el.innerHTML=''; if(!rows.length){ el.textContent='nothing yet'; return; } for(const r of rows){ const d=document.createElement('div'); d.textContent=`${r.day}: ${r.commands} cmds · ${r.chatters} chatters · ${r.events} events · ${r.minutes} min online`; el.appendChild(d); } });
-  // settings
-  $('#playurl').textContent=location.origin+'/play';
-  const kq=KEY?'&key='+encodeURIComponent(KEY):'';
-  $('#obsurl').textContent=location.origin+'/?ui=0&bg=0'+kq; $('#ovlink').href='/?bg=0'+kq;
-  function setPublic(u){ const base=u||location.origin; $('#playurl').textContent=base+'/play';
-    $('#botcmd').textContent='!cats → 🐾 play with the cats on stream: '+base+'/play  ·  type !cat in chat to get your own, !link on that page to drive it';
-    $('#tunnelhint').innerHTML=u?'✅ Public link is live: <code>'+u+'/play</code>. Quick tunnels get a new address every restart — update your bot command.':$('#tunnelhint').innerHTML; }
-  setPublic(null);
-  for(const b of document.querySelectorAll('[data-copy]')) b.onclick=async()=>{ try{ await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent); b.textContent='Copied ✓'; }catch{ b.textContent='select + ctrl+C'; } setTimeout(()=>b.textContent='Copy',1600); };
-  $('#sdurl').textContent=location.origin+'/api/event/fish';
-  if(KEY) for(const c of document.querySelectorAll('.hint code')) if(c.textContent.includes('/api/')) c.textContent+=(c.textContent.includes('?')?'&':'?')+'key=…';
-  const SKEYS=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos','volume'];
-  const showSettings=s=>{ for(const k of SKEYS) $('#s-'+k).value=s[k]; $('#s-predictions').checked=!!s.predictions; $('#s-daynight').checked=!!s.daynight; $('#s-webPlay').value=String(s.webPlay??2); $('#s-env').value=s.env||'none'; $('#s-species').value=s.species||'cat'; $('#s-holiday').value=s.holiday||'none'; };
-  fetch('/api/settings').then(r=>r.json()).then(showSettings);
-  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, webPlay:+$('#s-webPlay').value, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); $('#s-note').textContent='Saved ✓'; setTimeout(()=>$('#s-note').textContent='', 2500); };
-</script>
+<script src="/admin.js"></script>
 </body>
 </html>

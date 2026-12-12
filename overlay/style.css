@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Nunito";
+  src: url("vendor/nunito-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --ink: #382e2b;
   --paper: #fffdfa;
@@ -39,7 +47,10 @@ body.night.env { background: #0b0a14; }
 /* Streamer overlay name tags: cozy translucent dark pill badges */
 .tag {
   position: absolute;
-  transform: translate(-50%, -100%);
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -100%);
   font-size: 12px;
   font-weight: 800;
   color: #fffaf4;
@@ -51,7 +62,11 @@ body.night.env { background: #0b0a14; }
   padding: 2.5px 9px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
   pointer-events: none;
-  transition: transform 0.15s ease-out;
+  transition: opacity 0.25s ease;
+}
+
+.tag.faded {
+  opacity: 0.22;
 }
 
 .tag.cotd {
@@ -79,7 +94,10 @@ body.night.env { background: #0b0a14; }
 /* Speech bubbles: soft warm clouds with bouncy spring animation */
 .bubble {
   position: absolute;
-  transform: translate(-50%, -100%);
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -100%);
   background: var(--paper);
   color: var(--ink);
   border: 1.5px solid var(--line);
@@ -128,14 +146,14 @@ body.night.env { background: #0b0a14; }
 .bubble.pow:before, .bubble.pow:after { display: none; }
 
 @keyframes bubble-pop {
-  0% { transform: translate(-50%, -85%) scale(0.65); opacity: 0; }
-  100% { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+  0% { transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -85%) scale(0.65); opacity: 0; }
+  100% { transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -100%) scale(1); opacity: 1; }
 }
 
 @keyframes pow-pop {
-  0% { transform: translate(-50%, -95%) scale(0.5) rotate(-10deg); opacity: 0; }
-  35% { transform: translate(-50%, -115%) scale(1.18) rotate(5deg); opacity: 1; }
-  100% { transform: translate(-50%, -155%) scale(1) rotate(-3deg); opacity: 0; }
+  0% { transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -95%) scale(0.5) rotate(-10deg); opacity: 0; }
+  35% { transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -115%) scale(1.18) rotate(5deg); opacity: 1; }
+  100% { transform: translate3d(var(--tx, -9999px), var(--ty, -9999px), 0) translate(-50%, -155%) scale(1) rotate(-3deg); opacity: 0; }
 }
 
 /* Control Panels: refined cozy glass cards */
@@ -733,7 +751,8 @@ body.nopad #play-dock, body.nopad #play-btn-restyle, body.nopad #play-status { d
 /* join window card */
 #joincard { position: fixed; top: calc(11% + 64px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
   background: rgba(28, 22, 34, 0.86); color: #fffaf4; border: 1px solid rgba(255,255,255,.16); border-radius: 18px; padding: 10px 18px 10px 10px;
-  box-shadow: 0 8px 26px rgba(0,0,0,.4); pointer-events: none; animation: bubble-pop .3s cubic-bezier(.34,1.56,.64,1); z-index: 45; max-width: 90vw; }
+  box-shadow: 0 8px 26px rgba(0,0,0,.4); pointer-events: none; animation: card-pop .3s cubic-bezier(.34,1.56,.64,1); z-index: 45; max-width: 90vw; }
+@keyframes card-pop { 0% { transform: translateX(-50%) scale(0.75); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 #joincard.out { opacity: 0; transition: opacity .35s; }
 #joincard svg { width: 52px; height: 52px; transform: rotate(-90deg); flex: none; }
 #joincard circle { fill: none; stroke-width: 3.5; }
@@ -764,3 +783,29 @@ body.play:not(.guests):not(.linked) #play-btn-link { background: linear-gradient
   .dock-btn { padding: 8px 9px; font-size: 12.5px; }
   #playhint { bottom: auto; top: 96px; font-size: 12px; }
 }
+
+/* Interactive Pet Bio Card & Loyalty Locks */
+#pet-bio-card {
+  position: fixed;
+  top: 72px;
+  left: 16px;
+  z-index: 105;
+  width: 248px;
+  background: rgba(255, 253, 250, 0.96);
+  background-clip: padding-box;
+  isolation: isolate;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+}
+#pet-bio-card[hidden] { display: none !important; }
+#pet-bio-card .bio-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 15px; }
+#pet-bio-card .bio-meta { font-size: 12px; opacity: 0.72; margin-top: 2px; font-weight: 700; }
+#pet-bio-card .bio-rels { font-size: 12px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+#pet-bio-card .bio-actions { display: flex; gap: 6px; margin-top: 8px; }
+#pet-bio-card .bio-actions button { flex: 1; padding: 5px 8px; font-size: 12px; }
+.pill-opt.locked-pill { opacity: 0.48; border-style: dashed; }

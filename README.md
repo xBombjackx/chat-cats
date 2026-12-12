@@ -2,7 +2,7 @@
 
 **Live demo:** https://xbombjackx.github.io/chat-cats/ — no install, fake chat keeps it busy, type your own commands.
 
-Cozy voxel cats for stream. Chat spawns and customizes a little cat, cats hang out on the overlay, streamer runs events.
+Cozy voxel cats (plus dogs, raccoons, otters, foxes, and bunnies) for stream. Chat spawns and customizes a little pet, pets hang out on the overlay across 7 cozy rooms, and the streamer runs events and minigames — 100% locally at `$0`.
 
 ## Try it without installing anything
 
@@ -10,24 +10,24 @@ Open `overlay/demo.html` (or deploy the repo to GitHub Pages and share the root 
 
 ## Run
 
-Windows: double-click `start.bat` (see the pilot checklist below). By hand:
+Windows: double-click `start.bat` (installs on first run and opens `/admin` straight away — configure your Twitch/Kick/YouTube channels live in `/admin` with zero `.env` editing). By hand:
 
 ```
 npm install
-cp .env.example .env   # set TWITCH_CHANNEL and/or KICK_CHANNEL
 npm run dev
 ```
 
 - Overlay: http://localhost:8080/ (press `H` to toggle the simulator/streamer panels)
-- Admin: http://localhost:8080/admin — source status, settings, event buttons, Twitch connect, chat-as-someone
-- Companion page for viewers: http://localhost:8080/play — the same cats live, click one to boop it (needs the server reachable from the internet, e.g. a Cloudflare tunnel or ngrok)
+- Admin & OBS Custom Browser Dock: http://localhost:8080/admin (or `/admin?dock=1` for a compact dark OBS dock)
+- Vertical 9:16 Cat Tower (TikTok / YouTube Shorts): http://localhost:8080/?ui=0&bg=0&layout=vertical
+- Companion page for viewers: http://localhost:8080/play — live mirrored pets, tap any pet to boop & open its Pet Bio Card
 - Standalone demo without a server: open `overlay/index.html?demo=1&ws=0`
 
-Node 22.13+ (uses the built-in `node:sqlite`). No token needed: Twitch chat is read anonymously over IRC, Kick over its public Pusher socket. If Kick's channel lookup gets Cloudflare-blocked, set `KICK_CHATROOM_ID` in `.env`.
+Node 22.13+ (uses built-in `node:sqlite`, **only 1 npm dependency: `ws`**, zero build step, offline vendored Three.js `0.187.0` + Nunito font). Twitch chat connects anonymously over our own IRCv3 WebSocket client (`server/twitch-irc.js`), Kick over Pusher (`server/kick.js`), YouTube Live Chat via optional Data API v3 polling (`server/youtube.js`), and StreamElements/Streamlabs/Ko-fi/TikFinity via `POST /api/webhook/alert`.
 
 ## OBS
 
-Browser source → `http://localhost:8080/?ui=0&bg=0` (1920×1080). Transparent background. Add `&depth=0` to keep cats in a shallow strip at the bottom, `&tags=0` to hide name tags, `&zoom=1.2` to pull the camera back (or `0.8` to push in). The camera fits the whole stage at any window shape; 16:9 is the reference framing.
+Browser source → `http://localhost:8080/?ui=0&bg=0` (1920×1080). Transparent background. Add `&depth=0` for a shallow bottom strip, `&layout=vertical` for a 9:16 3-tier Cat Tower, `&tags=smart` to fade idle name tags (or `&tags=0` to hide them), `&fps=30` / `&eco=1` for low-GPU Eco Mode, and `&zoom=1.2` / `0.8` to frame tighter or wider. Open `/admin?dock=1` inside **OBS → Docks → Custom Browser Docks** for a compact dark control dock.
 
 /admin has a *Set up your stream* card with the exact URL (key included) and a bot-command line for chat.
 
@@ -35,7 +35,7 @@ Browser source → `http://localhost:8080/?ui=0&bg=0` (1920×1080). Transparent 
 
 ### Rooms
 
-Pick a room on the streamer panel or the admin settings: bedroom, kitchen, living room, garden, or none (transparent, the default). It's saved for every overlay. `?env=kitchen` in the URL pins one page to a room. Rooms bring furniture cats use: the bed and couch fit two, cats jump on the kitchen counters, and the garden tree is climbable. Your own props (bowls, boxes…) sit on top of whichever room is active.
+Pick a room on the streamer panel or admin settings: bedroom, kitchen, living room, garden, **cat café** (`cafe`), **lo-fi rooftop** (`rooftop`), or none (transparent, the default). Set a custom **Room Poster / Live TV** in `/admin` (image URL or `cotd` for a live Cat of the Day broadcast screen). Rooms bring furniture pets use, and your own props (bowls, boxes, perches, cat tower, café table, hurdles, tunnels) sit on top.
 
 ### No-go zones
 
@@ -50,15 +50,16 @@ Add `&zones=1` to see them in overlay mode.
 
 ## Twitch subs, bits, raids, follows, channel points
 
-Needs a Twitch app: [dev.twitch.tv/console](https://dev.twitch.tv/console) → Register Your Application, OAuth redirect URL `http://localhost:8080/auth/callback`, category "Chat Bot" or whatever. Put the client ID and secret in `.env`, restart, open `/admin` → **Connect Twitch**. The token is stored in SQLite and refreshes itself.
+Enter a public Twitch Client ID in `/admin` (no Client Secret required!) and click **Connect Twitch (Device Code)** to authorize via Twitch Device Code Grant Flow. Tokens persist in SQLite and refresh automatically. Click **Install Starter Rewards** in `/admin` to create and map 5 ready-to-use Channel Point rewards in one click (failed redemptions auto-refund via Helix).
 
 What happens on the overlay:
 
-- **follow** — a cat turns to the camera, waves, says hi
-- **sub / resub** — the subscriber's cat (spawned if they don't have one) gets a party hat if they have no hat, everyone jumps, small fish rain
-- **gift subs / cheer** — fish rain scaled by count / bits, everyone celebrates on big ones
-- **raid** — a crew of visitor cats named after the raider zoom in, everyone gets the zoomies, visitors leave after 90s
-- **channel points** — map reward title → action on the admin page: an event name (`fish`, `catnip`, …) or a chat command run as the redeemer with their input appended (`Custom cat => !cat` lets viewers type `purple crown`)
+- **follow** — a pet turns to the camera, waves, says hi
+- **sub / resub** — the subscriber's pet (spawned if needed) gets a party hat if bare-headed, everyone jumps, fish rain
+- **gift subs / cheer / webhook tips** — fish rain scaled by count / bits, everyone celebrates on big ones
+- **raid (Raid Parade 2.0)** — a giant crowned Captain Pet leads a raiding crew onto the stage; any raider who types `!cat` seamlessly converts a visitor into their own pet
+- **moderation** — Twitch `CLEARCHAT`/`CLEARMSG` and Kick bans/deletes immediately purge or shush pets and revert deleted `!name` changes, backed by a normalized blocked-word filter and `/admin` Active Cats moderation controls
+- **channel points** — map reward title → action on `/admin`, or use **Install Starter Rewards**
 
 Simulate any of these without Twitch from the admin page, or `GET /api/test?kind=raid&user=bob&viewers=40`.
 
@@ -78,11 +79,16 @@ On the companion page viewers can also style a pet and drive it from a button do
 4. Optional: `TUNNEL=1` for the companion page, add the bot command from /admin.
 5. Say `!cat` in chat. If the cat shows up, you're live.
 
-## More minigames
+## More minigames & events
 
+- **Steeplechase** (`steeplechase` event): obstacle-course race with hurdles, a crawl tunnel, and a distractor cardboard box trap.
+- **Boss Vacuum Raid** (`bossvac` event): a giant Mega-Roomba invades the stage; chat spams `!bap` (and `/play` viewers tap it) to defeat it together.
+- **Pomodoro co-working timer** (`pomodoro` event): focus/break cycles where pets study quietly during Focus and celebrate with zoomies/confetti on Break.
+- **Daily Cat Gazette** (`gazette` event) & **Polaroid Photo** (`!photo` / `photo` event): Polaroid-framed snapshots and newspaper-style Daily Gazette recaps with leaderboard stats saved under `photos/` and posted to Discord if `DISCORD_WEBHOOK` is set.
+- **House Pets**: persistent streamer mascots configured in `/admin` that are immune to `maxCats` eviction.
+- **Loyalty unlocks & Level-10 mini-companions**: chatters level up with activity (`!level`) to unlock milestone hats (`sprout`, `wizard`, `propeller`, `nightcap`, `chef`, `witch`), accessories (`bandana`, `bell`, `sunglasses`, `sweater`, `cape`), and Level-10 trailing mini-companions (`bee`, `butterfly`, `duckling`, `minikitten`).
 - **Musical beds** (`beds` event): join window, then beds appear one fewer than the players. Music plays, they wander; STOP, they rush; whoever is left standing is out. Last one wins.
 - **Red light / green light** (`rlgl` event): players line up, the laser sits at the finish. Green: run. Red: freeze — each cat has its own reaction time, and anyone still moving gets caught. First to the line wins.
-- **Photo** (`!photo`, Photo button, `/api/event/photo`): everyone sits, faces the camera and poses; one frame is saved under `photos/` and posted to Discord if `DISCORD_WEBHOOK` is set in `.env`.
 
 Chat: `!level` shows loyalty level (grows with commands sent). Pets warm a pair up and tackles cool it down over time, on top of the secret base affinity — friendships are learned and remembered.
 
@@ -168,6 +174,8 @@ Cats are keyed `platform:username`; `!pet @name` matches by display name.
 
 ## Roadmap
 
+Full `v0.2` → `v1.0+` product, engineering, and distribution plan: **[ROADMAP.md](ROADMAP.md)** · Architecture review & stack decisions: **[ARCHITECTURE.md](ARCHITECTURE.md)** · `$0`-cost implementation plan: **[PLAN.md](PLAN.md)**.
+
 - [x] server: Twitch + Kick chat → websocket → overlay
 - [x] persist looks + prop layout in SQLite
 - [x] per-user cooldowns, cat cap with LRU eviction
@@ -176,6 +184,9 @@ Cats are keyed `platform:username`; `!pet @name` matches by display name.
 - [x] channel-point / sub / raid reactions via EventSub
 - [x] companion page for click interaction (`/play`)
 - [x] multi-overlay sync (`props`, `zones`, events, and simulator chat broadcast across connected overlays) & `npm test` smoke suite
-- [ ] **Phase 1 — Live Streamer Pilots:** push latest `master` to GitHub Pages, record `?trailer=1` clip, run 3–5 streamer pilots
-- [ ] **Phase 2 — Zero-Install Packaging & Polish:** portable Windows bundle with bundled Node, visible hunger cue, `!level` unlocks, obstacle-course race
-- [ ] **Phase 3 — Distribution Scale:** Twitch Extension version of `/play`, hosted multi-tenant relay, more props/models
+- [x] live GitHub Pages demo (`autodemo=1` & `trailer=1`) pushed to `origin/master`
+- [ ] **Phase 0 — Safety & OBS Perf:** Twitch/Kick ban & timeout purge, `!name` word filter, vendored `three.min.js`, `?fps=30` Eco Mode, Polaroid `!photo` compositor
+- [ ] **Phase 1 — 60s Setup & Pilots:** zero-secret Twitch Device Code Flow (DCF), live channel config in `/admin`, 1-click Channel Point rewards, OBS Custom Dock (`?dock=1`), `?trailer=1` showcase, 5–10 streamer pilots
+- [ ] **Phase 2 — Zero-Install Desktop & Cozy Depth:** standalone Windows app, House Pets, custom room art, `!level` milestone wardrobe, visible hunger cue, new species/rooms, obstacle-course race
+- [ ] **Phase 3 — Multistream & Viral Loops:** vertical 9:16 Cat Tower layout, YouTube Live & Streamer.bot/TikFinity bridge, Raid Parade 2.0, Daily Cat Gazette recap
+- [ ] **Phase 4 — Scale & `v1.0` Launch:** stateless `/play` relay, official Twitch Extension, Steam & itch.io release

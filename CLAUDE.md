@@ -2,8 +2,8 @@
 
 Stream overlay: voxel cats controlled by Twitch/Kick chat. Owner streams on Twitch, has built chat-triggered OBS overlays before.
 
-## Current state
-`overlay/` — plain HTML + three.js r128 via cdnjs, no bundler. `server/` — Node 22 ESM, `ws` + `tmi.js` only, `node:sqlite` for persistence. Keep both dependency-light until there's a reason not to.
+## Current state (v0.3.0)
+`overlay/` — zero-bundler native ES modules (`overlay/src/*.js`, 15 modules) + locally vendored Three.js `0.187.0` (`overlay/vendor/three.module.js`, `three.core.js`) and `nunito-latin.woff2` (zero CDN runtime deps). `server/` — Node 22.13+ ESM, **`ws` only** (`0` audit vulns; `tmi.js` removed in favor of `server/twitch-irc.js`), `node:sqlite` (`v2` schema with normalized `links` table and `db.tx()`), `server/hub.js` (primary lease + failover + backpressure + 30s ping/pong reaper), `server/routes.js`, `server/moderation.js`, `server/twitch-auth.js` (Device Code Grant Flow), `server/eventsub.js`, `server/kick.js`, `server/youtube.js`, `server/admin.html` + `server/admin.js` (`?dock=1` OBS dock). Keep it zero-bundler and `$0` local-first.
 
 ## Conventions
 - Cats face +x at heading 0; `facing` is a radian heading, `-Math.PI/2` faces the camera. `rotation.y = θ` maps +x to `(cos θ, 0, -sin θ)`.
@@ -36,8 +36,11 @@ Stream overlay: voxel cats controlled by Twitch/Kick chat. Owner streams on Twit
 - Companion pad: `cmd` from a `play` socket becomes `onChat` on the server — as the linked chatter if the socket did `!link <code>` (token in localStorage, `links` in kv), else as a `web:` guest. `cfg.webPlay` 0/1/2 = off / linked only / anyone. Mirrored `state` carries the full look (incl. acc/spots). On narrow screens `PLAY_PAN` frames half the stage and `camPan` follows `playFollow`.
 - `TUNNEL=1` spawns cloudflared and sets `status.publicUrl`; with no `ADMIN_KEY` a key is generated into kv `adminKey`.
 - Meshes share materials and geometries (`mat()`, `basicMat()`, `shadowMat()`, `lensMat()`, `haloMat()`, `boxGeo()`, `cylGeo()`, `sphereGeo()`, `coneGeo()`, `torusGeo()`, `circleGeo()`, decal caches). Never mutate a mesh's `.material` or `.geometry` in place — assign a new one.
-- Multi-overlay sync: `props`, `zones`, `event`, and simulator `chat` broadcast across connected overlays via `server/index.js` (`broadcastExcept` for `props`/`zones`, `fireEvent`/`onChat` for `event`/`chat`). Remote `props`/`zones` handlers in `overlay/net.js` apply locally without echoing back to the server.
+- Three.js `0.187.0` calibration (`overlay/src/scene.js`): `THREE.ColorManagement.enabled = false`, `renderer.outputColorSpace = THREE.LinearSRGBColorSpace`, `LIGHT_SCALE = Math.PI`. Static per-bone voxel boxes/decals merge via `BoneBuilder` (`overlay/src/species.js`) into cached vertex-colored `BufferGeometry` with `userData.decalAudit` verified by `test/smoke.mjs`. Weather/confetti/fish particles use a single `InstancedMesh` `ParticlePool` (256 slots).
+- Timers: all gameplay/event/per-cat timers use `overlay/src/scheduler.js` (`after`, `every`, `cancelScope`) driven by `stepFrame(dt)` so interruptions never leave ghost timers (`noCollide` stuck, etc.).
+- Name tags & bubbles (`overlay/src/cat.js`, `overlay/style.css`): GPU-composited `translate3d(var(--tx), var(--ty), 0)` with cached integer coords; `#joincard` uses `@keyframes card-pop` (never `bubble-pop`).
+- Multi-overlay sync: `server/hub.js` elects a primary overlay (`headless: true` OBS preferred, `>3.5s` stall failover) and auto-mirrors secondary overlays + `/play` via `roster` + compact `8 Hz` `state` frames. `props`, `zones`, `event`, `chat`, and `mod` broadcast across connected clients.
 - Style: casual code, terse comments, no over-engineering. Owner prefers blunt feedback.
 
 ## Next
-See `IDEAS.md` and `README.md` roadmap. Run `npm test` (`test/smoke.mjs`) to verify server security, multi-overlay sync, decal bounds, and room/holiday scene invariants.
+See `ROADMAP.md`, `ARCHITECTURE.md`, and `PLAN.md`. Run `npm test` (`test/smoke.mjs`) to verify SQLite `v2`, server security, IRC/DCF/moderation/hub failover, and direct Node ESM 3D decal/room/gameplay invariants.

@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "checkJs": true,
+    "strict": false,
+    "noEmit": true,
+    "allowJs": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": [
+    "server/**/*.js",
+    "overlay/src/**/*.js",
+    "test/**/*.mjs"
+  ],
+  "exclude": [
+    "node_modules",
+    "overlay/vendor"
+  ]
+}

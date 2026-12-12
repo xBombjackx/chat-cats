@@ -1,8 +1,8 @@
 {
   "name": "chat-cats",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Cozy voxel cat overlay for Twitch/Kick chat",
+  "description": "Cozy voxel cat overlay for Twitch/Kick/YouTube chat",
   "type": "module",
   "scripts": {
     "start": "node --no-warnings=ExperimentalWarning server/index.js",
@@ -10,8 +10,7 @@
     "test": "node --no-warnings=ExperimentalWarning test/smoke.mjs"
   },
   "dependencies": {
-    "tmi.js": "^1.8.5",
-    "ws": "^8.18.0"
+    "ws": "^8.23.2"
   },
   "engines": {
     "node": ">=22.13"

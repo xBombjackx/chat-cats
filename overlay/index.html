@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <title>Chat Cats</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="demo-bg">
@@ -27,12 +24,12 @@
   <div class="row cmds">
     <button data-m="!cat">!cat</button><button data-m="!meow">!meow</button><button data-m="!jump">!jump</button>
     <button data-m="!spin">!spin</button><button data-m="!sleep">!sleep</button><button data-m="!loaf">!loaf</button>
-    <button data-m="!wave">!wave</button><button data-m="!zoomies">!zoomies</button><button data-m="!stretch">!stretch</button><button data-m="!roll">!roll</button><button data-m="!pounce">!pounce</button><button data-m="!hiss">!hiss</button><button data-m="!shake">!shake</button><button data-m="!stalk">!stalk</button><button data-m="!sneak">!sneak</button><button data-m="!lick">!lick</button><button data-m="!join">!join</button><button data-m="!level">!level</button><button data-m="!pick 3">!pick 3</button><button data-m="!pull">!pull</button><button data-m="!help">!help</button><button data-m="!photo">!photo</button><button data-m="!afk">!afk</button><button data-m="!follow @user">!follow @user</button><button data-m="!pet @user">!pet @user</button><button data-m="!tackle @user">!tackle @user</button><button data-m="!leave">!leave</button>
+    <button data-m="!wave">!wave</button><button data-m="!zoomies">!zoomies</button><button data-m="!stretch">!stretch</button><button data-m="!roll">!roll</button><button data-m="!pounce">!pounce</button><button data-m="!hiss">!hiss</button><button data-m="!shake">!shake</button><button data-m="!stalk">!stalk</button><button data-m="!sneak">!sneak</button><button data-m="!lick">!lick</button><button data-m="!bap">!bap</button><button data-m="!join">!join</button><button data-m="!level">!level</button><button data-m="!pick 3">!pick 3</button><button data-m="!pull">!pull</button><button data-m="!help">!help</button><button data-m="!photo">!photo</button><button data-m="!afk">!afk</button><button data-m="!follow @user">!follow @user</button><button data-m="!pet @user">!pet @user</button><button data-m="!tackle @user">!tackle @user</button><button data-m="!leave">!leave</button>
   </div>
   <div class="row"><button id="rand5">Spawn 5 random chatters</button></div>
   <details class="cheat"><summary>Command &amp; style cheat sheet</summary>
-  <div class="hint">!cat [color] [pattern] [hat] [size] · eyes &lt;color&gt; · e.g. <i>!cat black tuxedo beanie kitten eyes green</i> · sizes: kitten skinny adult fat · in mixed mode also !dog !raccoon !otter<br>
-  !pet @name walks over and nuzzles them · colors: orange black white gray pink brown cream blue purple mint · patterns: solid tabby tuxedo calico spotted tortie (+ spots &lt;color&gt;) · hats: crown beanie party bow halo none · accessories: collar glasses scarf wings backpack bowtie (noacc to remove)</div>
+  <div class="hint">!cat [color] [pattern] [hat] [size] · eyes &lt;color&gt; · e.g. <i>!cat black tuxedo beanie kitten eyes green</i> · sizes: kitten skinny adult fat · in mixed mode also !dog !raccoon !otter !fox !bunny<br>
+  !pet @name walks over and nuzzles them · colors: orange black white gray pink brown cream blue purple mint · patterns: solid tabby tuxedo calico spotted tortie (+ spots &lt;color&gt;) · hats: crown beanie party bow halo sprout wizard propeller nightcap chef witch none · accessories: collar glasses scarf wings backpack bowtie bandana bell sunglasses sweater cape (noacc) · companions (Lvl 10): bee butterfly duckling minikitten</div>
   </details>
   <div id="log"></div>
 </div>
@@ -44,22 +41,23 @@
       <button class="ev" data-ev="feeding">Feeding time</button><button class="ev" data-ev="treat">Treat</button><button class="ev" data-ev="boxes">Box drop</button>
       <button class="ev" data-ev="fish">Fish rain</button><button class="ev" data-ev="laser">Laser pointer</button><button class="ev" data-ev="catnip">Load catnip</button><button class="ev" data-ev="nap">Nap time</button>
       <button class="ev" data-ev="vacuum">Vacuum</button><button class="ev" data-ev="doorbell">Doorbell</button><button class="ev" data-ev="cucumber">Cucumber</button><button class="ev" data-ev="weather">Weather</button>
-      <button class="ev" data-ev="wrestlemania">Wrestlemania</button><button class="ev" data-ev="confetti">Confetti</button><button class="ev" data-ev="birthday">🎂 Birthday girl</button><button class="ev" data-ev="photo">📸 Photo</button>
+      <button class="ev" data-ev="wrestlemania">Wrestlemania</button><button class="ev" data-ev="confetti">Confetti</button><button class="ev" data-ev="birthday">🎂 Birthday girl</button><button class="ev" data-ev="photo">📸 Photo</button><button class="ev" data-ev="pomodoro">🍅 Pomodoro</button><button class="ev" data-ev="gazette">📰 Gazette</button>
     </div>
     <div class="hint">Also Stream Deck URLs: <code>/api/event/&lt;name&gt;</code>.</div>
   </section>
   <section data-tab="games" hidden>
     <div class="row">
-      <button class="ev" data-ev="race">Cat race</button><button class="ev" data-ev="beds">Musical beds</button><button class="ev" data-ev="rlgl">Red light green light</button>
+      <button class="ev" data-ev="race">Cat race</button><button class="ev" data-ev="steeplechase">Steeplechase</button><button class="ev" data-ev="bossvac">Boss Vacuum</button><button class="ev" data-ev="beds">Musical beds</button><button class="ev" data-ev="rlgl">Red light green light</button>
       <button class="ev" data-ev="tug">Tug of war</button><button class="ev" data-ev="boxroulette">Box roulette</button><button class="ev" data-ev="catniproulette">Catnip roulette</button>
     </div>
-    <div class="hint">Chat joins with <b>!join</b> (race, beds, red light, tug), pulls with <b>!pull</b>, guesses with <b>!pick 1-5</b>.</div>
+    <div class="hint">Chat joins with <b>!join</b> (race, steeplechase, beds, red light, tug), baps Boss Vacuum with <b>!bap</b>, pulls with <b>!pull</b>, guesses with <b>!pick 1-5</b>.</div>
   </section>
   <section data-tab="props" hidden>
     <div class="hint">Click a button, then click the stage to place it. Layout is saved.</div>
     <div class="row">
       <button data-prop="bowl">Food bowl</button><button data-prop="water">Water</button><button data-prop="toy">Ball</button>
       <button data-prop="post">Scratch post</button><button data-prop="box">Box</button><button data-prop="perch">Perch</button>
+      <button data-prop="tower">Cat tower</button><button data-prop="cafetable">Café table</button><button data-prop="hurdle">Hurdle</button><button data-prop="tunnel">Tunnel</button>
     </div>
     <div class="row"><button id="refill">Refill bowls</button><button id="clearprops">Clear props</button><button id="clearcats">Clear cats</button></div>
     <h2 style="margin-top:10px">No-go zones</h2>
@@ -68,11 +66,11 @@
   </section>
   <section data-tab="room" hidden>
     <h2>Room <span class="sub">saved for every overlay · or ?env=kitchen in the URL</span></h2>
-    <div class="row"><button data-env="none">None (transparent)</button><button data-env="bedroom">Bedroom</button><button data-env="kitchen">Kitchen</button><button data-env="living">Living room</button><button data-env="garden">Garden</button></div>
+    <div class="row"><button data-env="none">None (transparent)</button><button data-env="bedroom">Bedroom</button><button data-env="kitchen">Kitchen</button><button data-env="living">Living room</button><button data-env="garden">Garden</button><button data-env="cafe">Café</button><button data-env="rooftop">Rooftop</button></div>
     <h2 style="margin-top:10px">Holiday</h2>
     <div class="row"><button data-holiday="none">none</button><button data-holiday="halloween">🎃 Halloween</button><button data-holiday="xmas">🎄 Christmas</button></div>
     <h2 style="margin-top:10px">Animals <span class="sub">what !cat spawns · mixed = each command its own</span></h2>
-    <div class="row"><button data-species="cat">Cats</button><button data-species="dog">Dogs</button><button data-species="raccoon">Raccoons</button><button data-species="otter">Otters</button><button data-species="mixed">Mixed</button></div>
+    <div class="row"><button data-species="cat">Cats</button><button data-species="dog">Dogs</button><button data-species="raccoon">Raccoons</button><button data-species="otter">Otters</button><button data-species="fox">Foxes</button><button data-species="bunny">Bunnies</button><button data-species="mixed">Mixed</button></div>
     <div class="row" style="margin-top:10px"><button id="bg">Toggle demo background</button><button id="tags">Toggle name tags</button></div>
     <div class="hint">Transparent when the demo background is off — drop it in OBS as a browser source.</div>
   </section>
@@ -89,6 +87,8 @@
     <div class="row" style="align-items:center">
       <label><input type="checkbox" id="s-predictions"> race predictions</label>
       <label><input type="checkbox" id="s-daynight"> day/night by the clock</label>
+      <label><input type="checkbox" id="s-ecoMode"> eco 30fps</label>
+      <label><input type="checkbox" id="s-smartTags"> smart tags</label>
     </div>
     <div class="row" style="align-items:center">
       <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5"></label>
@@ -124,6 +124,16 @@
     </div>
   </div>
 
+  <div id="pet-bio-card" hidden>
+    <div class="bio-head"><b id="bio-name"></b><button id="bio-close" class="modal-close-btn">&times;</button></div>
+    <div id="bio-meta" class="bio-meta"></div>
+    <div id="bio-rels" class="bio-rels"></div>
+    <div class="bio-actions">
+      <button id="bio-pet">❤️ Pet</button>
+      <button id="bio-follow">🐾 Follow</button>
+    </div>
+  </div>
+
   <div id="play-dock">
     <button class="dock-btn" data-cmd="!meow">🐾 Meow</button>
     <button class="dock-btn" data-cmd="!jump">🦘 Jump</button>
@@ -134,6 +144,7 @@
     <button class="dock-btn" data-cmd="!zoomies">💨 Zoomies</button>
     <button class="dock-btn" data-cmd="!roll">🙃 Roll</button>
     <button class="dock-btn" data-cmd="!pounce">🐾 Pounce</button>
+    <button class="dock-btn" data-cmd="!bap">💥 Bap</button>
     <button class="dock-btn dock-btn-highlight" data-cmd="!join">🏆 Join game</button>
     <button class="dock-btn" data-cmd="!afk">🌙 AFK</button>
   </div>
@@ -153,6 +164,8 @@
           <button class="pill-opt" data-val="dog">🐶 Dog</button>
           <button class="pill-opt" data-val="raccoon">🦝 Raccoon</button>
           <button class="pill-opt" data-val="otter">🦦 Otter</button>
+          <button class="pill-opt" data-val="fox">🦊 Fox</button>
+          <button class="pill-opt" data-val="bunny">🐰 Bunny</button>
         </div>
         </div>
 
@@ -181,6 +194,12 @@
           <button class="pill-opt" data-val="party">🥳 Party</button>
           <button class="pill-opt" data-val="bow">🎀 Bow</button>
           <button class="pill-opt" data-val="halo">😇 Halo</button>
+          <button class="pill-opt" data-val="sprout">🌱 Sprout</button>
+          <button class="pill-opt" data-val="wizard">🧙 Wizard</button>
+          <button class="pill-opt" data-val="propeller">🧢 Propeller</button>
+          <button class="pill-opt" data-val="nightcap">🌙 Nightcap</button>
+          <button class="pill-opt" data-val="chef">👨‍🍳 Chef</button>
+          <button class="pill-opt" data-val="witch">🧹 Witch</button>
         </div>
 
         <label class="section-label">Accessory</label>
@@ -192,6 +211,20 @@
           <button class="pill-opt" data-val="wings">🪽 Wings</button>
           <button class="pill-opt" data-val="backpack">🎒 Backpack</button>
           <button class="pill-opt" data-val="bowtie">👔 Bowtie</button>
+          <button class="pill-opt" data-val="bandana">🧣 Bandana</button>
+          <button class="pill-opt" data-val="bell">🔔 Bell</button>
+          <button class="pill-opt" data-val="sunglasses">🕶️ Shades</button>
+          <button class="pill-opt" data-val="sweater">🧶 Sweater</button>
+          <button class="pill-opt" data-val="cape">🦸 Cape</button>
+        </div>
+
+        <label class="section-label">Mini-Companion (Lvl 10)</label>
+        <div class="pill-group" id="opt-companion">
+          <button class="pill-opt on" data-val="none">None</button>
+          <button class="pill-opt" data-val="bee">🐝 Bee</button>
+          <button class="pill-opt" data-val="butterfly">🦋 Butterfly</button>
+          <button class="pill-opt" data-val="duckling">🐥 Duckling</button>
+          <button class="pill-opt" data-val="minikitten">🐱 Mini-Cat</button>
         </div>
 
         <label class="section-label">Size</label>
@@ -209,10 +242,6 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>document.querySelectorAll('#stream .tabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#stream .tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('#stream section').forEach(s=>s.hidden=s.dataset.tab!==b.dataset.tab); });</script>
-<script src="sound.js"></script>
-<script src="cats.js"></script>
-<script src="net.js"></script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -6,10 +6,10 @@ Not commitments. Cross things off or reorder freely.
 ## Your cat
 - ~~Naming your cat separately from your username, `!name Biscuit`~~ — *done*
 - ~~Accessories: collar, glasses, scarf, wings, backpack, bowtie~~ — *done*
-- ~~Moods that show: hunger~~ — *done via bubbles (complaints at empty bowls, hearts when fed); a visible model change is still open*
-- ~~Cat levels~~ — *done: `!level` from commands sent; no unlocks yet*
+- ~~Moods that show: hunger~~ — *done: bubbles at empty bowls + visible ear-droop & head slouch above `0.85` hunger (`v0.3.0`)*
+- ~~Cat levels~~ — *done: `!level` from commands sent + milestone cosmetic unlocks & Level-10 mini-companions (`v0.3.0`)*
 - ~~Personality traits picked at spawn~~ — *done: chill/lazy/zoomy/clingy/grumpy*
-- Kittens: long-time regulars can have their cat "adopt" a kitten that follows them — *structural: breaks one-cat-per-chatter (cap, eviction, persistence)*
+- ~~Kittens / mini-companions~~ — *done as client-side Level-10 trailing mini-companions (`bee`, `butterfly`, `duckling`, `minikitten`) with zero DB/cap overhead (`v0.3.0`)*
 - ~~`!afk`~~ — *done (box or back corner)*
 - ~~Your cat greets you when you come back after days away~~ — *done*
 
@@ -54,22 +54,18 @@ Not commitments. Cross things off or reorder freely.
 
 ## Project Plan & Phases
 
+See [ROADMAP.md](ROADMAP.md) for the full `v0.2` → `v1.0+` product, architecture, growth, and distribution roadmap.
+
 ### Shipped (`v0.2.x`)
 - Full 4-species voxel rig (`cat`, `dog`, `raccoon`, `otter`) with markings/decals, sizes, hats, accessories, traits, hunger, and learned pair affinities.
 - 5 rooms (`none`, `bedroom`, `kitchen`, `living`, `garden`), seasonal holiday decor (`halloween`, `xmas`), and day/night lighting.
 - 25 streamer events and 6 chat minigames (including Twitch Predictions and animated join countdown card), plus procedural Web Audio (`sound.js`).
-- `/play` companion pad with `!link` chat account linking, `TUNNEL=1` `cloudflared` quick-tunnel support, `start.bat` launcher, multi-overlay real-time sync (`props`, `zones`, `events`, simulated chat), and 3D viewport/UI layering fixes.
+- `/play` companion pad with `!link` chat account linking, `TUNNEL=1` `cloudflared` quick-tunnel support, `start.bat` launcher, multi-overlay real-time sync (`props`, `zones`, `events`, simulated chat), 3D viewport/UI layering fixes, and `npm test` (`test/smoke.mjs`).
+- ~~Push `master` so the GitHub Pages live demo reflects the latest 3D viewport, UI, and gameplay fixes~~ — *done*
 
-### Phase 1 — Live Streamer Pilots (Immediate Next)
-1. Push `master` so the GitHub Pages live demo reflects the latest 3D viewport, UI, and gameplay fixes.
-2. Record a 60s `?trailer=1` showcase clip in OBS.
-3. Recruit and onboard 3–5 just-chatting pilot streamers and monitor `/api/usage` retention metrics.
-
-### Phase 2 — Zero-Install Packaging & Polish (If Pilots Retain)
-- Portable Windows bundle (ship a bundled `node.exe` so streamers do not need to install Node 22+ manually).
-- Visible hunger tummy/droop model cue alongside the existing speech-bubble cues.
-- Loyalty level cosmetic unlocks (`!level` tier 5/10 hats and collars).
-- Obstacle-course race variant (boxes to jump, tunnel).
-
-### Phase 3 — Distribution Scale (Post-Validation)
-- Twitch Extension version of `/play` (removes the tunnel requirement completely) or a hosted multi-tenant relay.
+### Upcoming Phases (Summary — Full Details in [ROADMAP.md](ROADMAP.md))
+- **Phase 0 — Trust, Streamer Safety & OBS Perf:** Twitch/Kick ban & timeout cat purge, `!name` word filter, vendored `three.min.js`, `translate3d` labels + `?fps=30` Eco Mode, Polaroid `!photo` compositor.
+- **Phase 1 — 60-Second Setup & Live Streamer Pilots:** Zero-secret Twitch OAuth Device Code Flow (DCF), live channel config in `/admin`, 1-click Channel Point reward installer, narrow OBS Custom Dock (`/admin?dock=1`), `?trailer=1` clips, 5–10 streamer pilots.
+- **Phase 2 — Zero-Install Desktop App & Cozy Depth:** Standalone Windows executable (Node 22 SEA / Tauri tray), configurable House Pets (generalizing Lou), custom wall poster / TV art, `!level` milestone wardrobe + Level 10 mini-companions, visible hunger cue, `fox`/`bunny` species, `cafe`/`rooftop` rooms, obstacle-course race.
+- **Phase 3 — Viral Loops & Multistreaming:** Vertical 9:16 Cat Tower layout, YouTube Live + 1-click Streamer.bot/TikFinity alert bridge, Raid Parade 2.0, Daily Cat Gazette recap cards.
+- **Phase 4 — Relay, Twitch Extension & Steam `v1.0`:** Stateless WebSocket relay (`chatcats.app/play/<channel>`), official Twitch Panel/Component Extension, Steam & itch.io one-time release.
