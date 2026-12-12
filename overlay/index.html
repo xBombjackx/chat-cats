@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Chat Cats — overlay prototype</title>
+<title>Chat Cats</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,14 +24,16 @@
     <input class="msg" type="text" id="msg" placeholder="!cat orange crown" aria-label="chat message">
     <button id="send">Send</button>
   </div>
-  <div class="row">
+  <div class="row cmds">
     <button data-m="!cat">!cat</button><button data-m="!meow">!meow</button><button data-m="!jump">!jump</button>
     <button data-m="!spin">!spin</button><button data-m="!sleep">!sleep</button><button data-m="!loaf">!loaf</button>
-    <button data-m="!wave">!wave</button><button data-m="!zoomies">!zoomies</button><button data-m="!stretch">!stretch</button><button data-m="!roll">!roll</button><button data-m="!pounce">!pounce</button><button data-m="!hiss">!hiss</button><button data-m="!shake">!shake</button><button data-m="!stalk">!stalk</button><button data-m="!sneak">!sneak</button><button data-m="!lick">!lick</button><button data-m="!join">!join</button><button data-m="!level">!level</button><button data-m="!pick 3">!pick 3</button><button data-m="!pull">!pull</button><button data-m="!help">!help</button><button data-m="!photo">!photo</button><button data-m="!afk">!afk</button><button data-m="!follow @void_enjoyer">!follow @user</button><button data-m="!pet @void_enjoyer">!pet @user</button><button data-m="!tackle @void_enjoyer">!tackle @user</button><button data-m="!leave">!leave</button>
+    <button data-m="!wave">!wave</button><button data-m="!zoomies">!zoomies</button><button data-m="!stretch">!stretch</button><button data-m="!roll">!roll</button><button data-m="!pounce">!pounce</button><button data-m="!hiss">!hiss</button><button data-m="!shake">!shake</button><button data-m="!stalk">!stalk</button><button data-m="!sneak">!sneak</button><button data-m="!lick">!lick</button><button data-m="!join">!join</button><button data-m="!level">!level</button><button data-m="!pick 3">!pick 3</button><button data-m="!pull">!pull</button><button data-m="!help">!help</button><button data-m="!photo">!photo</button><button data-m="!afk">!afk</button><button data-m="!follow @user">!follow @user</button><button data-m="!pet @user">!pet @user</button><button data-m="!tackle @user">!tackle @user</button><button data-m="!leave">!leave</button>
   </div>
   <div class="row"><button id="rand5">Spawn 5 random chatters</button></div>
+  <details class="cheat"><summary>Command &amp; style cheat sheet</summary>
   <div class="hint">!cat [color] [pattern] [hat] [size] · eyes &lt;color&gt; · e.g. <i>!cat black tuxedo beanie kitten eyes green</i> · sizes: kitten skinny adult fat · in mixed mode also !dog !raccoon !otter<br>
   !pet @name walks over and nuzzles them · colors: orange black white gray pink brown cream blue purple mint · patterns: solid tabby tuxedo calico spotted tortie (+ spots &lt;color&gt;) · hats: crown beanie party bow halo none · accessories: collar glasses scarf wings backpack bowtie (noacc to remove)</div>
+  </details>
   <div id="log"></div>
 </div>
 
@@ -195,6 +197,7 @@
         <label class="section-label">Size</label>
         <div class="pill-group" id="opt-size">
           <button class="pill-opt" data-val="kitten">🐾 Kitten</button>
+          <button class="pill-opt" data-val="skinny">🐈‍⬛ Lanky</button>
           <button class="pill-opt on" data-val="adult">🐈 Adult</button>
           <button class="pill-opt" data-val="fat">🍞 Chonk</button>
         </div>

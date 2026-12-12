@@ -152,16 +152,17 @@ Cats have secret likes and dislikes (a stable hash per pair, nothing to configur
 
 - `overlay/` — the OBS browser source. Single page, three.js from CDN, no build step.
   - `cats.js` — scene, `Cat` class, command parser, props, events, render loop
-  - `net.js` — websocket client; receives `chat` / `event` / `twitch` / `init` / `cooldown` / `config` / `poke` / `vibe` / `energy` / `banner`, sends `cat` / `catgone` / `props` / `zones` / `state` / `stat` / `rel` / `pos` / `photo` / `race`
+  - `net.js` — websocket client; receives `chat` / `event` / `props` / `zones` / `twitch` / `init` / `cooldown` / `config` / `poke` / `vibe` / `energy` / `banner`, sends `cat` / `catgone` / `props` / `zones` / `state` / `stat` / `rel` / `photo` / `pos` / `event` / `chat`
   - `?mode=play` — companion mode: no AI, mirrors `state` from the primary overlay at 8 Hz, clicks go back as `poke`, pad buttons as `cmd {user, cmd}` (server turns them into `web:` chat)
   - `sound.js` — `SFX(kind, cat)`: Web Audio synth for every sound
   - `style.css` — panels, name tags, speech bubbles
 - `server/` — Node, no framework
-  - `index.js` — http (static overlay, `/admin`, `/api/*`) + websocket hub, cooldowns
+  - `index.js` — http (static overlay, `/admin`, `/api/*`) + websocket hub, cooldowns, multi-overlay sync
   - `twitch.js` (tmi.js) / `kick.js` (Pusher ws) → normalized `{platform, user, id, msg}`
   - `twitch-auth.js` — OAuth code flow + Helix client; `eventsub.js` — EventSub websocket → `{kind, user, ...}`
   - `db.js` — SQLite: cat looks, prop layout, no-go zones, twitch token, redeem map
   - `admin.html` — streamer control page
+- `test/` — `npm test` (`test/smoke.mjs`): HTTP/WS security, multi-overlay sync, `!link` flow, decal bounds, and room/holiday scene invariants
 
 Cats are keyed `platform:username`; `!pet @name` matches by display name.
 
@@ -174,5 +175,7 @@ Cats are keyed `platform:username`; `!pet @name` matches by display name.
 - [x] no-go zones (webcam rect etc.)
 - [x] channel-point / sub / raid reactions via EventSub
 - [x] companion page for click interaction (`/play`)
-- [ ] Twitch Extension version of the companion page
-- [ ] more cat looks (imported .vox models?), more props, seasonal hats
+- [x] multi-overlay sync (`props`, `zones`, events, and simulator chat broadcast across connected overlays) & `npm test` smoke suite
+- [ ] **Phase 1 — Live Streamer Pilots:** push latest `master` to GitHub Pages, record `?trailer=1` clip, run 3–5 streamer pilots
+- [ ] **Phase 2 — Zero-Install Packaging & Polish:** portable Windows bundle with bundled Node, visible hunger cue, `!level` unlocks, obstacle-course race
+- [ ] **Phase 3 — Distribution Scale:** Twitch Extension version of `/play`, hosted multi-tenant relay, more props/models

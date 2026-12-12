@@ -35,8 +35,9 @@ Stream overlay: voxel cats controlled by Twitch/Kick chat. Owner streams on Twit
 - Join windows (race, `game.open`) show `joinCard(title, secs, players(), stillOpen())`; new join-style games should call it too.
 - Companion pad: `cmd` from a `play` socket becomes `onChat` on the server — as the linked chatter if the socket did `!link <code>` (token in localStorage, `links` in kv), else as a `web:` guest. `cfg.webPlay` 0/1/2 = off / linked only / anyone. Mirrored `state` carries the full look (incl. acc/spots). On narrow screens `PLAY_PAN` frames half the stage and `camPan` follows `playFollow`.
 - `TUNNEL=1` spawns cloudflared and sets `status.publicUrl`; with no `ADMIN_KEY` a key is generated into kv `adminKey`.
-- Meshes share materials and geometries (`mat()`, `boxGeo()`, decal caches). Never mutate a mesh's `.material` or `.geometry` in place — assign a new one.
+- Meshes share materials and geometries (`mat()`, `basicMat()`, `shadowMat()`, `lensMat()`, `haloMat()`, `boxGeo()`, `cylGeo()`, `sphereGeo()`, `coneGeo()`, `torusGeo()`, `circleGeo()`, decal caches). Never mutate a mesh's `.material` or `.geometry` in place — assign a new one.
+- Multi-overlay sync: `props`, `zones`, `event`, and simulator `chat` broadcast across connected overlays via `server/index.js` (`broadcastExcept` for `props`/`zones`, `fireEvent`/`onChat` for `event`/`chat`). Remote `props`/`zones` handlers in `overlay/net.js` apply locally without echoing back to the server.
 - Style: casual code, terse comments, no over-engineering. Owner prefers blunt feedback.
 
 ## Next
-See README roadmap.
+See `IDEAS.md` and `README.md` roadmap. Run `npm test` (`test/smoke.mjs`) to verify server security, multi-overlay sync, decal bounds, and room/holiday scene invariants.

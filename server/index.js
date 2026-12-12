@@ -57,6 +57,10 @@ function broadcast(obj, role) {
   const s = JSON.stringify(obj);
   for (const c of clients) if ((!role || c.role === role) && c.ws.readyState === 1) c.ws.send(s);
 }
+function broadcastExcept(sender, obj, roles) {
+  const s = JSON.stringify(obj);
+  for (const o of clients) if (o !== sender && roles.includes(o.role) && o.ws.readyState === 1) o.ws.send(s);
+}
 function sendStatus() { broadcast({ type: 'status', ...status }, 'admin'); }
 
 const STATS = ['naps', 'pets', 'zoomies', 'wins', 'boops', 'cmds'];
@@ -240,8 +244,27 @@ function serveFile(res, file) {
     res.end(data);
   });
 }
-function json(res, code, obj) { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); }
-function readBody(req) { return new Promise(r => { let b = ''; req.on('data', c => b += c); req.on('end', () => r(b)); }); }
+function json(res, code, obj, extraHeaders = {}) { res.writeHead(code, { 'content-type': 'application/json', ...extraHeaders }); res.end(JSON.stringify(obj)); }
+function readBody(req, max = 65536) {
+  return new Promise((resolve, reject) => {
+    let bytes = 0, done = false;
+    const chunks = [];
+    req.on('data', c => {
+      if (done) return;
+      bytes += c.length;
+      if (bytes > max) {
+        done = true;
+        req.pause();
+        const err = new Error('payload too large');
+        err.status = 413;
+        return reject(err);
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => { if (!done) { done = true; resolve(Buffer.concat(chunks).toString('utf8')); } });
+    req.on('error', e => { if (!done) { done = true; reject(e); } });
+  });
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -254,28 +277,28 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/usage') return json(res, 200, db.usageReport(+url.searchParams.get('days') || 14));
     if (p === '/api/leaderboard') { const out = { cotd: catOfTheDay() }; for (const s of STATS) out[s] = db.top(s, +url.searchParams.get('n') || 5); return json(res, 200, out); }
     if (p === '/api/settings') {
-      if (req.method === 'POST') { try { setSettings(JSON.parse(await readBody(req) || '{}')); } catch { return json(res, 400, { ok: false, error: 'bad json' }); } }
+      if (req.method === 'POST') { try { setSettings(JSON.parse(await readBody(req) || '{}')); } catch (e) { return json(res, e.status || 400, { ok: false, error: e.status === 413 ? 'payload too large' : 'bad json' }, e.status === 413 ? { connection: 'close' } : {}); } }
       return json(res, 200, { ...cfg, defaults: DEFAULTS });
     }
     const ev = p.match(/^\/api\/event\/([a-z]+)$/);
     if (ev) { const args = {}; for (const k of ['x', 'z', 'n']) if (url.searchParams.has(k)) args[k] = +url.searchParams.get(k); if (url.searchParams.has('kind')) args.kind = String(url.searchParams.get('kind')).slice(0, 10); return fireEvent(ev[1], 'admin', args) ? json(res, 200, { ok: true, event: ev[1] }) : json(res, 404, { ok: false, error: 'unknown event', events: EVENTS }); }
     if (p === '/api/chat') {
       let user = url.searchParams.get('user'), msg = url.searchParams.get('msg');
-      if (req.method === 'POST') { try { const b = JSON.parse(await readBody(req) || '{}'); user = b.user ?? user; msg = b.msg ?? msg; } catch { return json(res, 400, { ok: false, error: 'bad json' }); } }
+      if (req.method === 'POST') { try { const b = JSON.parse(await readBody(req) || '{}'); user = b.user ?? user; msg = b.msg ?? msg; } catch (e) { return json(res, e.status || 400, { ok: false, error: e.status === 413 ? 'payload too large' : 'bad json' }, e.status === 413 ? { connection: 'close' } : {}); } }
       if (!msg) return json(res, 400, { ok: false, error: 'msg required' });
       const platform = ['twitch', 'kick', 'sim'].includes(url.searchParams.get('platform')) ? url.searchParams.get('platform') : 'admin';   // non-admin = cooldowns apply
       onChat({ platform, user: user || 'streamer', msg });
       return json(res, 200, { ok: true });
     }
     if (p === '/api/twitch') {
-      if (!twitch) return json(res, 200, { configured: false });
+      if (!twitch) return json(res, 200, { configured: false, events: EVENTS });
       let rewards = [];
       if (twitch.connected && url.searchParams.get('rewards')) { try { rewards = (await twitch.helix(`/channel_points/custom_rewards?broadcaster_id=${twitch.user.id}`)).data.map(r => r.title); } catch (e) { rewards = [`(couldn't list rewards: ${e.message})`]; } }
       return json(res, 200, { configured: true, connected: twitch.connected, user: twitch.info, eventsub: status.eventsub, rewards, redeems: db.get('redeems', {}), events: EVENTS, predictions: canPredict(), predictionScope: (twitch.info?.scopes || []).includes('channel:manage:predictions') });
     }
     if (p === '/api/twitch/disconnect' && req.method === 'POST') { stopEventSub?.(); stopEventSub = null; twitch?.disconnect(); status.eventsub = false; status.twitchUser = null; sendStatus(); return json(res, 200, { ok: true }); }
     if (p === '/api/redeems' && req.method === 'POST') {
-      let map; try { map = JSON.parse(await readBody(req)); } catch { return json(res, 400, { ok: false, error: 'bad json' }); }
+      let map; try { map = JSON.parse(await readBody(req)); } catch (e) { return json(res, e.status || 400, { ok: false, error: e.status === 413 ? 'payload too large' : 'bad json' }, e.status === 413 ? { connection: 'close' } : {}); }
       const clean = {}; for (const [k, v] of Object.entries(map || {})) if (k.trim() && typeof v === 'string' && v.trim()) clean[k.trim().toLowerCase()] = v.trim();
       db.set('redeems', clean); return json(res, 200, { ok: true, redeems: clean });
     }
@@ -296,24 +319,34 @@ const server = http.createServer(async (req, res) => {
     catch (e) { res.writeHead(500); return res.end('twitch auth failed: ' + e.message); }
   }
   if (p === '/admin' || p === '/admin/') return serveFile(res, path.join(ROOT, 'server', 'admin.html'));
-  if (p === '/play' || p === '/play/') { res.writeHead(302, { location: '/?mode=play' }); return res.end(); }
+  if (p === '/play' || p === '/play/') {
+    const sp = new URLSearchParams(url.search);
+    sp.set('mode', 'play');
+    res.writeHead(302, { location: '/?' + sp.toString() });
+    return res.end();
+  }
   // static overlay
-  const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
-  const file = path.join(ROOT, 'overlay', rel);
-  if (!file.startsWith(path.join(ROOT, 'overlay'))) { res.writeHead(403); return res.end(); }
+  let decPath = p;
+  try { decPath = decodeURIComponent(p); } catch { res.writeHead(400); return res.end('bad path'); }
+  const overlayDir = path.join(ROOT, 'overlay');
+  const rel = decPath === '/' ? 'index.html' : decPath.replace(/^\/+/, '');
+  const file = path.resolve(overlayDir, rel);
+  if (file !== overlayDir && !file.startsWith(overlayDir + path.sep)) { res.writeHead(403); return res.end(); }
   serveFile(res, file);
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 4 * 1024 * 1024 });
 let primary = null;   // the overlay whose cat positions get mirrored to the companion page
 function sendWatchers() { broadcast({ type: 'watchers', n: status.players }, 'overlay'); }
 // what each role may send; nothing before a successful hello
-const ALLOWED = { overlay: ['state', 'cat', 'catgone', 'props', 'zones', 'banner', 'race', 'stat', 'rel', 'photo', 'pos'], admin: ['chat', 'event'], play: ['poke', 'cmd', 'link', 'unlink'] };
+const ALLOWED = { overlay: ['state', 'cat', 'catgone', 'props', 'zones', 'banner', 'race', 'stat', 'rel', 'photo', 'pos', 'event', 'chat'], admin: ['chat', 'event'], play: ['poke', 'cmd', 'link', 'unlink'] };
+const PROP_TYPES = new Set(['bowl', 'water', 'toy', 'post', 'box', 'perch']);
 const isStr = v => typeof v === 'string' && v.length > 0 && v.length < 200;
 wss.on('connection', ws => {
   const c = { ws, role: null };   // role is set only once hello is accepted
   clients.add(c);
   ws.on('message', buf => {
+    if (buf.length > (c.role === 'overlay' ? 3_200_000 : 8192)) return;
     let m; try { m = JSON.parse(buf.toString()); } catch { return; }
     if (!m || typeof m !== 'object') return;
     try {
@@ -370,10 +403,23 @@ wss.on('connection', ws => {
           break; }
         case 'cat': if (isStr(m.key) && m.look && typeof m.look === 'object') db.saveCat(m.key, isStr(m.name) ? m.name : m.key, m.look); break;
         case 'catgone': if (isStr(m.key)) db.deleteCat(m.key); break;
-        case 'props': if (Array.isArray(m.props)) db.set('props', m.props.slice(0, 50)); break;
-        case 'zones': if (Array.isArray(m.zones)) db.set('zones', m.zones.slice(0, 20)); break;
-        case 'chat': onChat({ platform: 'admin', user: isStr(m.user) ? m.user : 'streamer', msg: m.msg }); break;   // from admin page
-        case 'event': if (isStr(m.name)) fireEvent(m.name); break;
+        case 'props': if (Array.isArray(m.props)) {
+          const clean = m.props.slice(0, 50)
+            .filter(p => p && typeof p === 'object' && PROP_TYPES.has(p.type) && Number.isFinite(+p.x) && Number.isFinite(+p.z))
+            .map(p => ({ type: p.type, x: +p.x, z: +p.z }));
+          db.set('props', clean);
+          broadcastExcept(c, { type: 'props', props: clean }, ['overlay', 'play']);
+        } break;
+        case 'zones': if (Array.isArray(m.zones)) {
+          const clean = m.zones.slice(0, 20)
+            .filter(z => z && typeof z === 'object' && [z.x, z.y, z.w, z.h].every(v => Number.isFinite(+v)))
+            .map(z => ({ x: Math.max(0, Math.min(1, +z.x)), y: Math.max(0, Math.min(1, +z.y)), w: Math.max(0, Math.min(1, +z.w)), h: Math.max(0, Math.min(1, +z.h)) }))
+            .filter(z => z.w > 0 && z.h > 0);
+          db.set('zones', clean);
+          broadcastExcept(c, { type: 'zones', zones: clean }, ['overlay']);
+        } break;
+        case 'chat': onChat({ platform: c.role === 'overlay' ? 'sim' : 'admin', user: isStr(m.user) ? m.user : (c.role === 'overlay' ? 'anon' : 'streamer'), msg: m.msg, free: c.role === 'overlay' }); break;
+        case 'event': if (isStr(m.name)) fireEvent(m.name, c.role === 'overlay' ? 'overlay' : 'admin'); break;
         case 'banner': if (c === primary) broadcast({ type: 'banner', text: String(m.text ?? '').slice(0, 80), ms: +m.ms || 0 }, 'play'); break;
         case 'race': if (c === primary) onRace(m); break;
         case 'pos': if (c === primary && Array.isArray(m.cats)) for (const [k, x, z] of m.cats.slice(0, 200)) if (isStr(k) && Number.isFinite(+x) && Number.isFinite(+z)) db.setPos(k, +x, +z); break;

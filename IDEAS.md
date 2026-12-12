@@ -52,17 +52,24 @@ Not commitments. Cross things off or reorder freely.
 - ~~Cat census on /play~~ — *done*
 - ~~Cats resume where they were~~ — *done (positions)*
 
-## Known rough edges
-- (none open) — the control panel is tabbed and readable again as of 2026-09-13.
+## Project Plan & Phases
 
-## Validation plan (2026-09-08)
-No channel of our own; the goal is to find out whether streamers want this for starting-soon / BRB / just-chatting screens.
-1. ~~Public demo page with auto-director~~ — *done: `overlay/demo.html`, root `index.html` redirects; deploy repo to GitHub Pages*
-2. ~~Trailer mode for recording a clip~~ — *done: `index.html?ws=0&trailer=1&env=living`, ~70s scripted*
-3. ~~Usage counters~~ — *done: commands / unique chatters / events / online minutes per day, admin + `/api/usage`*
-4. Record the clip (`?trailer=1` in OBS), post demo + clip where small just-chatting streamers hang out, offer hands-on setup to 3–5 pilots — demo is live at https://xbombjackx.github.io/chat-cats/
-5. Pilot infra: one cheap VPS per pilot streamer (single-tenant is fine), or run it on their PC over a call
-6. Decide on hosting / multi-tenant only if pilots keep it on for a second stream
+### Shipped (`v0.2.x`)
+- Full 4-species voxel rig (`cat`, `dog`, `raccoon`, `otter`) with markings/decals, sizes, hats, accessories, traits, hunger, and learned pair affinities.
+- 5 rooms (`none`, `bedroom`, `kitchen`, `living`, `garden`), seasonal holiday decor (`halloween`, `xmas`), and day/night lighting.
+- 25 streamer events and 6 chat minigames (including Twitch Predictions and animated join countdown card), plus procedural Web Audio (`sound.js`).
+- `/play` companion pad with `!link` chat account linking, `TUNNEL=1` `cloudflared` quick-tunnel support, `start.bat` launcher, multi-overlay real-time sync (`props`, `zones`, `events`, simulated chat), and 3D viewport/UI layering fixes.
 
-## Suggested order
-Batch one (race, traits, hunger, event pack, per-cat commands, leaderboards, cat of the day) is done. Next candidates: group naps, day/night cycle, musical beds / red light green light on the race scaffold, accessories, `!photo`, cat census on /play. Economy last or never.
+### Phase 1 — Live Streamer Pilots (Immediate Next)
+1. Push `master` so the GitHub Pages live demo reflects the latest 3D viewport, UI, and gameplay fixes.
+2. Record a 60s `?trailer=1` showcase clip in OBS.
+3. Recruit and onboard 3–5 just-chatting pilot streamers and monitor `/api/usage` retention metrics.
+
+### Phase 2 — Zero-Install Packaging & Polish (If Pilots Retain)
+- Portable Windows bundle (ship a bundled `node.exe` so streamers do not need to install Node 22+ manually).
+- Visible hunger tummy/droop model cue alongside the existing speech-bubble cues.
+- Loyalty level cosmetic unlocks (`!level` tier 5/10 hats and collars).
+- Obstacle-course race variant (boxes to jump, tunnel).
+
+### Phase 3 — Distribution Scale (Post-Validation)
+- Twitch Extension version of `/play` (removes the tunnel requirement completely) or a hosted multi-tenant relay.

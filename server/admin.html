@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <title>Chat Cats — admin</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <style>
   body{background:#2e2740;padding:24px;overflow:auto}
@@ -40,18 +43,26 @@
     <div class="row" style="align-items:center">
       <label>cat cap <input type="number" id="s-maxCats" min="1" max="200" style="width:64px"></label>
       <label>cooldown ms <input type="number" id="s-cooldownMs" min="0" step="100" style="width:80px"></label>
+    </div>
+    <div class="row" style="align-items:center">
       <label>respawn h <input type="number" id="s-respawnHours" min="0" step="1" style="width:64px"></label>
       <label>auto refill min <input type="number" id="s-autoRefillMin" min="0" style="width:64px"></label>
       <label>chaos <input type="number" id="s-chaos" min="0.25" max="3" step="0.25" style="width:64px"></label>
+    </div>
+    <div class="row" style="align-items:center">
       <label><input type="checkbox" id="s-predictions"> race predictions</label>
       <label><input type="checkbox" id="s-daynight"> day/night by the clock</label>
+    </div>
+    <div class="row" style="align-items:center">
       <label>🔊 volume <input type="number" id="s-volume" min="0" max="100" step="5" style="width:64px"></label>
       <label>viewers on the companion page <select id="s-webPlay"><option value="2">play (anyone)</option><option value="1">play (chatters who !link)</option><option value="0">watch + boop only</option></select></label>
+    </div>
+    <div class="row" style="align-items:center">
       <label>animals <select id="s-species"><option value="cat">cats</option><option value="dog">dogs</option><option value="raccoon">raccoons</option><option value="otter">otters</option><option value="mixed">mixed (each chatter picks)</option></select></label>
       <label>holiday <select id="s-holiday"><option value="none">none</option><option value="halloween">halloween</option><option value="xmas">christmas</option></select></label>
       <label>room <select id="s-env"><option value="none">none (transparent)</option><option value="bedroom">bedroom</option><option value="kitchen">kitchen</option><option value="living">living room</option><option value="garden">garden</option></select></label>
-      <button id="savesettings">Save</button>
     </div>
+    <div class="row" style="align-items:center"><button id="savesettings">Save</button><span class="hint" id="s-note" style="margin:0;align-self:center"></span></div>
     <div class="hint">Companion page for viewers: <code id="playurl"></code> — they see the cats live and click to boop them.</div>
     <div class="hint">Stream Deck: GET or POST <code>/api/event/&lt;name&gt;</code>, e.g. <code id="sdurl">http://localhost:8080/api/event/fish</code>.<br>
     Fake chat: <code>/api/chat?user=bob&amp;msg=!meow</code></div>
@@ -80,7 +91,7 @@
     <h2 style="margin-top:10px">Channel point rewards</h2>
     <div class="hint">One per line: <code>reward title => action</code>. Action is an event name (<span id="tw-events"></span>) or a chat command run as the redeemer, with their input appended, e.g. <code>Custom cat => !cat</code>.</div>
     <textarea id="redeems" rows="5" style="width:100%;font:inherit;font-size:12px;margin-top:6px;border:2px solid var(--line);border-radius:10px;padding:6px"></textarea>
-    <div class="row"><button id="saveredeems">Save mapping</button><span class="hint" id="tw-rewards"></span></div>
+    <div class="row" style="align-items:center"><button id="saveredeems">Save mapping</button><span class="hint" id="rw-note" style="margin:0;align-self:center"></span><span class="hint" id="tw-rewards"></span></div>
     <h2 style="margin-top:10px">Simulate</h2>
     <div class="row">
       <button data-t="kind=follow&user=new_friend">follow</button><button data-t="kind=sub&user=sub_cat&tier=1000">sub</button>
@@ -146,7 +157,8 @@
   }
   $('#saveredeems').onclick=async()=>{ const map={}; for(const line of $('#redeems').value.split('\n')){ const m=line.match(/^\s*(.+?)\s*=>\s*(.+?)\s*$/); if(m) map[m[1]]=m[2]; }
     const r=await fetch('/api/redeems',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(map)}).then(r=>r.json());
-    $('#redeems').value=Object.entries(r.redeems||{}).map(([k,v])=>`${k} => ${v}`).join('\n'); };
+    $('#redeems').value=Object.entries(r.redeems||{}).map(([k,v])=>`${k} => ${v}`).join('\n');
+    $('#rw-note').textContent='Saved ✓'; setTimeout(()=>$('#rw-note').textContent='', 2500); };
   loadTwitch();
 
   // leaderboard + cat of the day
@@ -170,7 +182,7 @@
   const SKEYS=['maxCats','cooldownMs','respawnHours','autoRefillMin','chaos','volume'];
   const showSettings=s=>{ for(const k of SKEYS) $('#s-'+k).value=s[k]; $('#s-predictions').checked=!!s.predictions; $('#s-daynight').checked=!!s.daynight; $('#s-webPlay').value=String(s.webPlay??2); $('#s-env').value=s.env||'none'; $('#s-species').value=s.species||'cat'; $('#s-holiday').value=s.holiday||'none'; };
   fetch('/api/settings').then(r=>r.json()).then(showSettings);
-  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, webPlay:+$('#s-webPlay').value, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); };
+  $('#savesettings').onclick=async()=>{ const body={predictions:$('#s-predictions').checked?1:0, daynight:$('#s-daynight').checked?1:0, webPlay:+$('#s-webPlay').value, env:$('#s-env').value, species:$('#s-species').value, holiday:$('#s-holiday').value}; for(const k of SKEYS) body[k]=+$('#s-'+k).value; showSettings(await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())); $('#s-note').textContent='Saved ✓'; setTimeout(()=>$('#s-note').textContent='', 2500); };
 </script>
 </body>
 </html>
